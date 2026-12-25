@@ -1,0 +1,185 @@
+//! The headless Bevy app: no window, no winit, the update loop pumped by hand (so the host decides when a frame runs and Bevy's
+//! windowed update modes never apply), one offscreen texture per frame read back to the CPU.
+//!
+//! Pattern: Adapter around a foreign app (owned by one thread; see `worker.rs`).
+//!
+//! Written with AI help (Claude Sonnet 5.5).
+
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::{Arc, Mutex};
+
+use bevy::app::SubApps;
+use bevy::app::TerminalCtrlCHandlerPlugin;
+use bevy::asset::RenderAssetUsages;
+use bevy::camera::RenderTarget;
+use bevy::prelude::*;
+use bevy::render::RenderPlugin;
+use bevy::render::render_resource::{PollType, TextureFormat};
+use bevy::render::renderer::{RenderAdapterInfo, RenderDevice};
+use bevy::render::settings::{RenderCreation, WgpuSettings};
+use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured};
+use bevy::window::{ExitCondition, WindowPlugin};
+
+use crate::plan::WorldPlan;
+use crate::settings::AdapterChoice;
+use crate::world::spawn_plan;
+
+/// Frames pumped before the screenshot so text layout and uploads are done.
+const WARMUP_FRAMES: u32 = 3;
+/// Frames waited at most for the screenshot to arrive.
+const CAPTURE_FRAMES: u32 = 16;
+
+/// The pixels of one rendered frame (red, green, blue, alpha; row by row).
+pub struct RenderedPixels {
+    /// The width in pixels.
+    pub width: u32,
+    /// The height in pixels.
+    pub height: u32,
+    /// The pixel bytes.
+    pub bytes: Vec<u8>,
+}
+
+/// Why no frame came back.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RenderFailure {
+    /// No adapter could be created; the text is what the renderer said.
+    NoAdapter(String),
+    /// The screenshot did not arrive or had an unexpected form.
+    NoFrame,
+}
+
+/// The app that renders plans.
+pub struct Headless {
+    apps: SubApps,
+}
+
+impl Headless {
+    /// Starts the app and the renderer. This panics inside Bevy when no adapter exists; the panic is caught and answered.
+    ///
+    /// # Errors
+    /// [`RenderFailure::NoAdapter`] when the renderer could not start.
+    pub fn start(choice: &AdapterChoice) -> Result<Self, RenderFailure> {
+        let settings = WgpuSettings {
+            force_fallback_adapter: matches!(choice, AdapterChoice::Software),
+            adapter_name: match choice {
+                AdapterChoice::Named(name) => Some(name.clone()),
+                _ => None,
+            },
+            ..default()
+        };
+        let built = catch_unwind(AssertUnwindSafe(|| {
+            let mut app = App::new();
+            app.add_plugins(
+                DefaultPlugins
+                    .set(WindowPlugin {
+                        primary_window: None,
+                        exit_condition: ExitCondition::DontExit,
+                        ..default()
+                    })
+                    .set(RenderPlugin {
+                        render_creation: RenderCreation::Automatic(Box::new(settings)),
+                        synchronous_pipeline_compilation: true,
+                        ..default()
+                    })
+                    // A library never installs a signal handler.
+                    .disable::<TerminalCtrlCHandlerPlugin>(),
+            );
+            app.finish();
+            app.cleanup();
+            std::mem::take(app.sub_apps_mut())
+        }));
+        let started = built
+            .map(|apps| Self { apps })
+            .map_err(|why| RenderFailure::NoAdapter(panic_text(why.as_ref())))?;
+        // Bevy falls back to another adapter when the named one is missing; a named adapter is a request, so that is refused here.
+        if let AdapterChoice::Named(wanted) = choice {
+            let got = started.adapter_name();
+            if !got.to_lowercase().contains(&wanted.to_lowercase()) {
+                return Err(RenderFailure::NoAdapter(format!(
+                    "no adapter named `{wanted}`; the renderer chose `{got}`"
+                )));
+            }
+        }
+        Ok(started)
+    }
+
+    /// The name of the adapter that renders (for example `llvmpipe (LLVM 23.1.6, 256 bits)`).
+    #[must_use]
+    pub fn adapter_name(&self) -> String {
+        self.apps
+            .main
+            .world()
+            .get_resource::<RenderAdapterInfo>()
+            .map_or_else(String::new, |info| info.name.clone())
+    }
+
+    fn pump(&mut self) {
+        self.apps.update();
+        if let Some(device) = self.apps.main.world().get_resource::<RenderDevice>() {
+            let _ = device.wgpu_device().poll(PollType::Wait {
+                submission_index: None,
+                timeout: None,
+            });
+        }
+    }
+
+    /// Renders a plan to pixels.
+    ///
+    /// # Errors
+    /// [`RenderFailure::NoFrame`] when the frame did not come back.
+    pub fn render(&mut self, plan: &WorldPlan) -> Result<RenderedPixels, RenderFailure> {
+        let mut texture =
+            Image::new_target_texture(plan.width, plan.height, TextureFormat::Rgba8UnormSrgb, None);
+        texture.asset_usage = RenderAssetUsages::RENDER_WORLD;
+        let handle = self
+            .apps
+            .main
+            .world_mut()
+            .resource_mut::<Assets<Image>>()
+            .add(texture);
+        let spawned = spawn_plan(
+            self.apps.main.world_mut(),
+            plan,
+            RenderTarget::from(handle.clone()),
+        );
+        for _ in 0..WARMUP_FRAMES {
+            self.pump();
+        }
+        let slot: Arc<Mutex<Option<Image>>> = Arc::new(Mutex::new(None));
+        let sink = Arc::clone(&slot);
+        self.apps
+            .main
+            .world_mut()
+            .spawn(Screenshot::image(handle))
+            .observe(move |captured: On<ScreenshotCaptured>| {
+                if let Ok(mut held) = sink.lock() {
+                    *held = Some(captured.image.clone());
+                }
+            });
+        let mut image = None;
+        for _ in 0..CAPTURE_FRAMES {
+            self.pump();
+            image = slot.lock().ok().and_then(|mut held| held.take());
+            if image.is_some() {
+                break;
+            }
+        }
+        for entity in spawned {
+            self.apps.main.world_mut().despawn(entity);
+        }
+        let image = image.ok_or(RenderFailure::NoFrame)?;
+        let bytes = image.data.ok_or(RenderFailure::NoFrame)?;
+        Ok(RenderedPixels {
+            width: image.texture_descriptor.size.width,
+            height: image.texture_descriptor.size.height,
+            bytes,
+        })
+    }
+}
+
+fn panic_text(why: &(dyn std::any::Any + Send)) -> String {
+    why.downcast_ref::<String>()
+        .cloned()
+        .or_else(|| why.downcast_ref::<&str>().map(|text| (*text).to_owned()))
+        .unwrap_or_else(|| "the renderer stopped without a message".to_owned())
+}

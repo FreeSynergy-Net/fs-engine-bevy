@@ -1,0 +1,42 @@
+//! The colors and sizes of the first look: a default as data until the look names are resolved from the look layers.
+//!
+//! Pattern: Value object (a default the host replaces).
+//!
+//! Written with AI help (Claude Sonnet 5.5).
+
+/// A color of four bytes (red, green, blue, alpha) in sRGB.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Rgba(pub [u8; 4]);
+
+/// The colors and the text size the engine draws with.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Palette {
+    /// The area of a client block.
+    pub area: Rgba,
+    /// The text of a client block.
+    pub text: Rgba,
+    /// The tile shown while a picture is unknown.
+    pub placeholder: Rgba,
+    /// The trusted layer (frame, prompt).
+    pub trusted: Rgba,
+    /// The text of the trusted layer.
+    pub trusted_text: Rgba,
+    /// The AI mark.
+    pub ai_mark: Rgba,
+    /// The text size in pixels.
+    pub text_size: f32,
+}
+
+impl Default for Palette {
+    fn default() -> Self {
+        Self {
+            area: Rgba([0x2b, 0x2f, 0x3a, 0xff]),
+            text: Rgba([0xee, 0xee, 0xee, 0xff]),
+            placeholder: Rgba([0x80, 0x80, 0x80, 0xff]),
+            trusted: Rgba([0x0b, 0x5c, 0xad, 0xff]),
+            trusted_text: Rgba([0xff, 0xff, 0xff, 0xff]),
+            ai_mark: Rgba([0xf2, 0xb7, 0x05, 0xff]),
+            text_size: 14.0,
+        }
+    }
+}
