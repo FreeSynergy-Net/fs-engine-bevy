@@ -10,5 +10,3 @@ edition = "2024"
 license = "MIT OR Apache-2.0"
 # Bevy 0.20 needs 1.97.1; this raises the floor of the release line for this repo (see CHECKLIST.md).
 rust-version = "1.97"
-[patch.freesynergy]
-fs-core-compositor-scene = { path = "/srv/FreeSynergy/.scratch/c11/compositor/fs-core-compositor/crates/fs-core-compositor-scene" }
