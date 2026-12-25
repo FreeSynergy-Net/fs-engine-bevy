@@ -114,17 +114,18 @@ impl EngineDraw for BevyEngine {
         })
     }
 
-    fn deliver_client(&self) -> Vec<SceneEvent> {
-        self.events.take_client()
+    fn deliver_client(&self, target: DrawTarget) -> Vec<SceneEvent> {
+        self.events.take_client(target)
     }
 
     fn deliver_trusted(
         &self,
+        target: DrawTarget,
         audience: ConnectionAudience,
     ) -> Result<Vec<TrustedEvent>, SceneRefusal> {
         if audience != ConnectionAudience::Compositor {
             return Err(refuse(SceneCode::TrustedEventsNeedCompositorAudience));
         }
-        Ok(self.events.take_trusted())
+        Ok(self.events.take_trusted(target))
     }
 }

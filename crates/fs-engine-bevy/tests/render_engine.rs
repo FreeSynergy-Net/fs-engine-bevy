@@ -78,8 +78,8 @@ fn a_press_reaches_the_client_node_under_it_and_is_delivered_once() {
         node: NodeId::new(2),
         gesture: Gesture::Press(Point { x: 10, y: 40 }),
     };
-    assert_eq!(engine.deliver_client(), [event]);
-    assert_eq!(engine.deliver_client().len(), 0);
+    assert_eq!(engine.deliver_client(DrawTarget(1)), [event]);
+    assert_eq!(engine.deliver_client(DrawTarget(1)).len(), 0);
 }
 
 #[test]
@@ -96,15 +96,15 @@ fn a_press_in_the_safe_zone_goes_to_the_trusted_path_only() {
         engine.input(DrawTarget(1), press(10, 5)),
         Some(Routed::Trusted(_))
     ));
-    assert_eq!(engine.deliver_client().len(), 0);
+    assert_eq!(engine.deliver_client(DrawTarget(1)).len(), 0);
     let refused = engine
-        .deliver_trusted(ConnectionAudience::Other)
+        .deliver_trusted(DrawTarget(1), ConnectionAudience::Other)
         .unwrap_err();
     assert_eq!(
         refused.code(),
         SceneCode::TrustedEventsNeedCompositorAudience
     );
-    let taken = engine.deliver_trusted(ConnectionAudience::Compositor);
+    let taken = engine.deliver_trusted(DrawTarget(1), ConnectionAudience::Compositor);
     assert_eq!(taken.unwrap().len(), 1, "the refused call took nothing");
 }
 

@@ -147,10 +147,16 @@ pub fn draw(
     engine: &BevyEngine,
     scene: &Scene,
 ) -> Result<fs_core_compositor_scene::Frame, fs_core_compositor_scene::SceneRefusal> {
-    engine.draw(
-        DrawTarget(1),
-        scene.check_for(ConnectionAudience::Compositor)?,
-    )
+    draw_for(engine, DrawTarget(1), scene)
+}
+
+/// The same for a chosen target.
+pub fn draw_for(
+    engine: &BevyEngine,
+    target: DrawTarget,
+    scene: &Scene,
+) -> Result<fs_core_compositor_scene::Frame, fs_core_compositor_scene::SceneRefusal> {
+    engine.draw(target, scene.check_for(ConnectionAudience::Compositor)?)
 }
 
 /// A trusted layer with an open prompt of 100 by 40 at (50, 30).

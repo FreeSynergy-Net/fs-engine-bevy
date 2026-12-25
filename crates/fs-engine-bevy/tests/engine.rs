@@ -65,15 +65,15 @@ fn a_press_on_a_node_is_queued_with_the_id_of_the_scene_and_delivered_once() {
         node: NodeId::new(7),
         gesture,
     };
-    assert_eq!(queue.take_client(), [event]);
-    assert_eq!(queue.take_client().len(), 0);
+    assert_eq!(queue.take_client(DrawTarget(1)), [event]);
+    assert_eq!(queue.take_client(DrawTarget(1)).len(), 0);
 }
 
 #[test]
 fn an_input_for_a_target_that_drew_nothing_is_not_routed() {
     let queue = queue_with_scene();
     assert_eq!(queue.route(DrawTarget(2), press(5, 40)), None);
-    assert_eq!(queue.take_client().len(), 0);
+    assert_eq!(queue.take_client(DrawTarget(1)).len(), 0);
 }
 
 #[test]
@@ -83,7 +83,7 @@ fn an_input_outside_the_window_is_dropped() {
         queue.route(DrawTarget(1), press(250, 190)),
         Some(Routed::Dropped)
     );
-    assert_eq!(queue.take_client().len(), 0);
+    assert_eq!(queue.take_client(DrawTarget(1)).len(), 0);
 }
 
 #[test]
@@ -98,8 +98,8 @@ fn the_trusted_region_wins_over_a_client_node_below_and_never_reaches_the_client
         queue.route(DrawTarget(1), press(10, 5)),
         Some(Routed::Trusted(_))
     ));
-    assert_eq!(queue.take_client().len(), 0);
-    assert_eq!(queue.take_trusted().len(), 1);
+    assert_eq!(queue.take_client(DrawTarget(1)).len(), 0);
+    assert_eq!(queue.take_trusted(DrawTarget(1)).len(), 1);
 }
 
 #[test]
@@ -109,7 +109,7 @@ fn a_new_frame_replaces_the_scene_of_its_target() {
     let _ = queue.route(DrawTarget(1), press(5, 40));
     assert!(
         queue
-            .take_client()
+            .take_client(DrawTarget(1))
             .iter()
             .all(|event| event.node != NodeId::new(7))
     );
@@ -122,7 +122,7 @@ fn each_queue_keeps_at_most_the_ceiling_and_drops_the_oldest() {
         let x = i32::try_from(step % 40).unwrap();
         let _ = queue.route(DrawTarget(1), press(x, 40));
     }
-    let taken = queue.take_client();
+    let taken = queue.take_client(DrawTarget(1));
     assert_eq!(taken.len(), EVENTS_CODE_CEILING);
     assert_eq!(
         taken[0].gesture,
