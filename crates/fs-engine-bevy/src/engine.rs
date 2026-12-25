@@ -8,13 +8,14 @@
 use std::sync::Arc;
 
 use fs_core_compositor_scene::{
-    CheckedScene, ConnectionAudience, DrawTarget, EngineCapabilities, EngineDraw, Frame,
-    FrameFormat, MaxSize, RawInput, Routed, SceneCode, SceneEvent, SceneRefusal, TrustedEvent,
-    refuse,
+    CheckedScene, ConnectionAudience, DrawTarget, EngineCapabilities, EngineDraw, EngineFailure,
+    Frame, FrameFormat, MaxSize, RawInput, Routed, SceneCode, SceneEvent, SceneRefusal,
+    TrustedEvent, engine_failed, refuse,
 };
 
 use crate::encode::encode_png;
 use crate::events::EventQueue;
+use crate::failure::{encode_failed, refusal_for};
 use crate::headless::RenderFailure;
 use crate::mapping::{Mapping, plan_scene};
 use crate::picture::PictureSource;
@@ -26,6 +27,14 @@ use crate::worker::Worker;
 pub struct EngineUnavailable {
     /// What the renderer said.
     pub reason: String,
+}
+
+impl EngineUnavailable {
+    /// The refusal for a host that draws anyway: `engine-failed` with the word `DeviceLost` (no adapter); the reason text stays out.
+    #[must_use]
+    pub fn refusal(&self) -> SceneRefusal {
+        engine_failed(EngineFailure::DeviceLost)
+    }
 }
 
 /// The Bevy engine (headless offscreen, one frame per `draw`).
@@ -49,7 +58,9 @@ impl BevyEngine {
             Worker::start(settings.adapter.clone()).map_err(|failure| EngineUnavailable {
                 reason: match failure {
                     RenderFailure::NoAdapter(text) => text,
-                    RenderFailure::NoFrame => "the renderer gave no frame at start".to_owned(),
+                    RenderFailure::NoFrame | RenderFailure::Empty | RenderFailure::Stopped => {
+                        "the renderer gave no frame at start".to_owned()
+                    }
                 },
             })?;
         Ok(Self {
@@ -87,8 +98,8 @@ impl EngineDraw for BevyEngine {
         }
     }
 
-    /// Draws the scene. A render failure after the adapter was created is answered as `size-unsupported` for the frame size
-    /// (the contract has no code for "the engine failed"; card in the checklist).
+    /// Draws the scene. A render failure after the adapter was created is answered as `engine-failed` with one closed
+    /// `EngineFailure` word (no text of the failure); `size-unsupported` stays for a scene that asks for more than the capabilities.
     fn draw(&self, target: DrawTarget, scene: CheckedScene<'_>) -> Result<Frame, SceneRefusal> {
         let mapping = Mapping {
             blocks: &self.settings.blocks,
@@ -97,14 +108,11 @@ impl EngineDraw for BevyEngine {
             pictures: self.pictures.as_ref(),
         };
         let plan = plan_scene(scene, &mapping)?;
-        let (width, height) = (plan.width, plan.height);
-        let failed = || {
-            refuse(SceneCode::SizeUnsupported)
-                .with_number("width", u64::from(width))
-                .with_number("height", u64::from(height))
-        };
-        let pixels = self.worker.render(plan).map_err(|_| failed())?;
-        let bytes = encode_png(&pixels).ok_or_else(failed)?;
+        let pixels = self
+            .worker
+            .render(plan)
+            .map_err(|failure| refusal_for(&failure))?;
+        let bytes = encode_png(&pixels).ok_or_else(encode_failed)?;
         self.events.remember(target, scene.scene());
         Ok(Frame {
             format: FrameFormat::Png,

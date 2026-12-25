@@ -44,8 +44,12 @@ pub struct RenderedPixels {
 pub enum RenderFailure {
     /// No adapter could be created; the text is what the renderer said.
     NoAdapter(String),
-    /// The screenshot did not arrive or had an unexpected form.
+    /// The screenshot did not arrive within the frame budget (a timeout).
     NoFrame,
+    /// The screenshot arrived without pixel data (an empty read-back).
+    Empty,
+    /// The render thread is gone (a panic inside the renderer was caught and ended it).
+    Stopped,
 }
 
 /// The app that renders plans.
@@ -126,7 +130,7 @@ impl Headless {
     /// Renders a plan to pixels.
     ///
     /// # Errors
-    /// [`RenderFailure::NoFrame`] when the frame did not come back.
+    /// [`RenderFailure::NoFrame`] when the frame did not come back, [`RenderFailure::Empty`] when it had no pixels.
     pub fn render(&mut self, plan: &WorldPlan) -> Result<RenderedPixels, RenderFailure> {
         let mut texture =
             Image::new_target_texture(plan.width, plan.height, TextureFormat::Rgba8UnormSrgb, None);
@@ -168,7 +172,7 @@ impl Headless {
             self.apps.main.world_mut().despawn(entity);
         }
         let image = image.ok_or(RenderFailure::NoFrame)?;
-        let bytes = image.data.ok_or(RenderFailure::NoFrame)?;
+        let bytes = image.data.ok_or(RenderFailure::Empty)?;
         Ok(RenderedPixels {
             width: image.texture_descriptor.size.width,
             height: image.texture_descriptor.size.height,

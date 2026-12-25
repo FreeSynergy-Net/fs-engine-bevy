@@ -1,5 +1,5 @@
 //! The render thread: the Bevy app lives on ONE thread of its own (it is not `Send`-safe to share); the engine sends it plans and
-//! gets pixels back. A panic inside Bevy while rendering ends only this thread and answers `NoFrame`.
+//! gets pixels back. A panic inside Bevy while rendering ends only this thread and answers `Stopped`.
 //!
 //! Pattern: Actor (a thread with a mailbox).
 //!
@@ -67,14 +67,14 @@ impl Worker {
     /// Renders a plan on the thread and waits for the pixels.
     ///
     /// # Errors
-    /// [`RenderFailure::NoFrame`] when the thread is gone or the frame did not come back.
+    /// [`RenderFailure::Stopped`] when the thread is gone, or the failure of the render itself.
     pub fn render(&self, plan: WorldPlan) -> Result<RenderedPixels, RenderFailure> {
         let (reply, answer) = channel();
         self.jobs
             .lock()
-            .map_err(|_| RenderFailure::NoFrame)?
+            .map_err(|_| RenderFailure::Stopped)?
             .send((plan, reply))
-            .map_err(|_| RenderFailure::NoFrame)?;
-        answer.recv().map_err(|_| RenderFailure::NoFrame)?
+            .map_err(|_| RenderFailure::Stopped)?;
+        answer.recv().map_err(|_| RenderFailure::Stopped)?
     }
 }
