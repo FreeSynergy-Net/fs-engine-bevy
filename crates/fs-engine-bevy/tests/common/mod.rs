@@ -71,6 +71,10 @@ pub fn engine_or_skip() -> Option<BevyEngine> {
 
 /// The same with a picture source.
 pub fn engine_with(pictures: Arc<dyn PictureSource>) -> Option<BevyEngine> {
+    if cfg!(windows) {
+        println!("SKIPPED: the software adapter of Windows draws only the clear colour (card 23)");
+        return None;
+    }
     let settings = EngineSettings {
         adapter: AdapterChoice::Software,
         ..EngineSettings::default()

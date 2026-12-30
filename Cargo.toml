@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/fs-engine-bevy"]
 
 [workspace.package]
-version = "0.0.1"
+version = "0.1.0"
 authors = ["FreeSynergy <support@freesynergy.net>"]
 repository = "https://github.com/FreeSynergy-Net/fs-engine-bevy"
 edition = "2024"
