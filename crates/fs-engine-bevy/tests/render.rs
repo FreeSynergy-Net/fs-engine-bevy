@@ -10,7 +10,7 @@ use common::{
     OnePicture, draw, engine_or_skip, engine_with, node, pixel, trusted, trusted_with_prompt,
     window, with_picture, with_text,
 };
-use fs_core_compositor_scene::{AiMark, FrameFormat};
+use fs_core_engine::{AiMark, FrameFormat};
 use fs_engine_bevy::Palette;
 use std::sync::Arc;
 

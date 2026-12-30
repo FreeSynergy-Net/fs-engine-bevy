@@ -1,5 +1,5 @@
 //! `fs-engine-bevy`: the 3D and scene engine of the FreeSynergy compositor. It implements `EngineDraw` of the draw contract
-//! `fs-core-compositor-scene` with Bevy (foreign code, wrapped, never changed), headless: a checked scene is drawn offscreen into a
+//! `fs-core-engine` with Bevy (foreign code, wrapped, never changed), headless: a checked scene is drawn offscreen into a
 //! texture and answered as a PNG frame.
 //!
 //! The mapping from a scene to a plan ([`plan_scene`]) is pure and holds the rules: the contract check first, an unknown block

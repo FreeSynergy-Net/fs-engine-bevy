@@ -9,7 +9,7 @@
 mod common;
 
 use common::{draw_for, engine_or_skip, node, trusted, window};
-use fs_core_compositor_scene::{
+use fs_core_engine::{
     AiMark, ConnectionAudience, DrawTarget, EngineDraw, Gesture, Point, RawInput, SceneCode,
 };
 
@@ -89,4 +89,34 @@ fn the_engine_never_constructs_a_compositor_audience() {
         }
     }
     assert_eq!(seen, 1, "only the one comparison in deliver_trusted");
+}
+
+#[test]
+fn a_forgotten_target_takes_no_input_and_leaves_the_other_target_alone() {
+    let Some(engine) = engine_or_skip() else {
+        return;
+    };
+    let scene = window(
+        vec![node(2, "button", (0, 30, 50, 20))],
+        trusted(AiMark::Absent),
+    );
+    let (first, second) = (DrawTarget(1), DrawTarget(2));
+    draw_for(&engine, first, &scene).unwrap();
+    draw_for(&engine, second, &scene).unwrap();
+    assert!(engine.input(first, press(10, 40)).is_some());
+    engine.forget(first);
+    assert_eq!(
+        engine.deliver_client(first).len(),
+        0,
+        "queued events are gone"
+    );
+    assert!(
+        engine.input(first, press(10, 40)).is_none(),
+        "no scene any more"
+    );
+    assert!(
+        engine.input(second, press(10, 40)).is_some(),
+        "the other target stays"
+    );
+    engine.forget(DrawTarget(99));
 }

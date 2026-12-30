@@ -5,7 +5,7 @@
 //!
 //! Written with AI help (Claude Sonnet 5.5).
 
-use fs_core_compositor_scene::{AiMark, DrawStep, Scene};
+use fs_core_engine::{AiMark, DrawStep, Scene};
 
 use crate::mapping::area_of;
 use crate::palette::Palette;

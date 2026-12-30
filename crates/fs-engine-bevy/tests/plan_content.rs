@@ -7,8 +7,8 @@
 mod common;
 
 use common::{Big, OnePicture, node, plan, plan_with, trusted, window, with_picture, with_text};
-use fs_core_compositor_scene::SceneBounds;
-use fs_core_compositor_scene::{AiMark, ConnectionAudience, SceneCode, SlotName, SlotValue};
+use fs_core_engine::SceneBounds;
+use fs_core_engine::{AiMark, ConnectionAudience, SceneCode, SlotName, SlotValue};
 use fs_engine_bevy::{Bitmap, EngineLimits, Origin, Paint, TrustedPart};
 
 #[test]

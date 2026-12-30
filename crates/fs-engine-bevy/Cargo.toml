@@ -1,6 +1,6 @@
 [package]
 name = "fs-engine-bevy"
-description = "The 3D and scene engine of the FreeSynergy compositor: draws a checked scene headless with Bevy into a picture (the engine draw port of fs-core-compositor-scene)"
+description = "The 3D and scene engine of the FreeSynergy compositor: draws a checked scene headless with Bevy into a picture (the engine draw port of fs-core-engine)"
 version.workspace = true
 authors.workspace = true
 repository.workspace = true
@@ -14,7 +14,7 @@ pedantic = { level = "warn", priority = -1 }
 
 [dependencies]
 # The draw contract this crate implements.
-fs-core-compositor-scene = { version = "0.1.0", registry = "freesynergy" }
+fs-core-engine = { version = "0.2.0", registry = "freesynergy" }
 # PNG encoder for the golden pictures (foreign code, pure Rust).
 png = "0.18"
 # Foreign code, wrapped and never forked: headless offscreen rendering only (no windowing, no audio, no default features).

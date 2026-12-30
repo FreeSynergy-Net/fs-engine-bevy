@@ -7,7 +7,7 @@
 mod common;
 
 use common::{node, plan, plan_with, trusted, window};
-use fs_core_compositor_scene::{AiMark, ConnectionAudience, NodeId, SceneCode, TrustedLayer};
+use fs_core_engine::{AiMark, ConnectionAudience, NodeId, SceneCode, TrustedLayer};
 use fs_engine_bevy::{EngineLimits, NoPictures, Origin};
 
 #[test]

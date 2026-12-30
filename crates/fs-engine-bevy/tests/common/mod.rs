@@ -7,11 +7,11 @@
 
 use std::sync::Arc;
 
-use fs_core_compositor_scene::{
+use fs_core_engine::{
     AiMark, BlockName, DisplayText, FrameFace, Geometry, IconName, LookName, Node, NodeId,
     PictureName, PromptFace, PromptKind, Scene, SlotName, SlotValue, TrustedLayer,
 };
-use fs_core_compositor_scene::{ConnectionAudience, DrawTarget, EngineDraw};
+use fs_core_engine::{ConnectionAudience, DrawTarget, EngineDraw};
 use fs_engine_bevy::{
     AdapterChoice, BevyEngine, Bitmap, BlockTable, EngineLimits, EngineSettings, Mapping,
     NoPictures, Palette, PictureSource, WorldPlan, plan_scene,
@@ -99,11 +99,11 @@ pub fn pixel(png_bytes: &[u8], x: u32, y: u32) -> [u8; 4] {
 }
 
 pub fn plan_with(
-    scene: &fs_core_compositor_scene::Scene,
+    scene: &fs_core_engine::Scene,
     audience: ConnectionAudience,
     limits: &EngineLimits,
     pictures: &dyn PictureSource,
-) -> Result<WorldPlan, fs_core_compositor_scene::SceneRefusal> {
+) -> Result<WorldPlan, fs_core_engine::SceneRefusal> {
     let mapping = Mapping {
         blocks: &BlockTable::default(),
         limits,
@@ -113,9 +113,7 @@ pub fn plan_with(
     plan_scene(scene.check_for(audience)?, &mapping)
 }
 
-pub fn plan(
-    scene: &fs_core_compositor_scene::Scene,
-) -> Result<WorldPlan, fs_core_compositor_scene::SceneRefusal> {
+pub fn plan(scene: &fs_core_engine::Scene) -> Result<WorldPlan, fs_core_engine::SceneRefusal> {
     plan_with(
         scene,
         ConnectionAudience::Compositor,
@@ -146,7 +144,7 @@ impl PictureSource for OnePicture {
 pub fn draw(
     engine: &BevyEngine,
     scene: &Scene,
-) -> Result<fs_core_compositor_scene::Frame, fs_core_compositor_scene::SceneRefusal> {
+) -> Result<fs_core_engine::Frame, fs_core_engine::SceneRefusal> {
     draw_for(engine, DrawTarget(1), scene)
 }
 
@@ -155,7 +153,7 @@ pub fn draw_for(
     engine: &BevyEngine,
     target: DrawTarget,
     scene: &Scene,
-) -> Result<fs_core_compositor_scene::Frame, fs_core_compositor_scene::SceneRefusal> {
+) -> Result<fs_core_engine::Frame, fs_core_engine::SceneRefusal> {
     engine.draw(target, scene.check_for(ConnectionAudience::Compositor)?)
 }
 

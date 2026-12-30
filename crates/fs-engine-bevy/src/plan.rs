@@ -5,7 +5,7 @@
 //!
 //! Written with AI help (Claude Sonnet 5.5).
 
-use fs_core_compositor_scene::NodeId;
+use fs_core_engine::NodeId;
 
 use crate::palette::Rgba;
 use crate::picture::Bitmap;

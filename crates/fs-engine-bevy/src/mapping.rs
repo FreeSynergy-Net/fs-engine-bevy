@@ -8,7 +8,7 @@
 
 use std::collections::HashMap;
 
-use fs_core_compositor_scene::{
+use fs_core_engine::{
     CheckedScene, DrawStep, Geometry, Node, NodeId, SceneCode, SceneRefusal, SlotValue, draw_order,
     refuse,
 };

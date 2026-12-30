@@ -7,7 +7,7 @@
 mod common;
 
 use common::{node, trusted, window};
-use fs_core_compositor_scene::{
+use fs_core_engine::{
     AiMark, BlockName, DrawTarget, Gesture, NodeId, Point, RawInput, Routed, SceneEvent,
 };
 use fs_engine_bevy::{BlockTable, EVENTS_CODE_CEILING, EngineLimits, EventQueue};

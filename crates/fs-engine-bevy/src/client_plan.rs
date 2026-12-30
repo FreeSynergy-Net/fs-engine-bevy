@@ -4,7 +4,7 @@
 //!
 //! Written with AI help (Claude Sonnet 5.5).
 
-use fs_core_compositor_scene::{Node, SceneCode, SceneRefusal, SlotValue, refuse};
+use fs_core_engine::{Node, SceneCode, SceneRefusal, SlotValue, refuse};
 
 use crate::blocks::BlockKind;
 use crate::clip::{outside, overlaps};

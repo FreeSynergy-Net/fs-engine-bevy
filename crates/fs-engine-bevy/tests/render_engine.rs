@@ -7,7 +7,7 @@
 mod common;
 
 use common::{draw, engine_or_skip, node, pixel, trusted, window};
-use fs_core_compositor_scene::{
+use fs_core_engine::{
     AiMark, ConnectionAudience, DrawTarget, EngineDraw, FrameFormat, Gesture, NodeId, Point,
     RawInput, Routed, SceneCode, SceneEvent,
 };

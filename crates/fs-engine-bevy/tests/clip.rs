@@ -7,7 +7,7 @@
 mod common;
 
 use common::{node, plan, trusted, window, with_text};
-use fs_core_compositor_scene::AiMark;
+use fs_core_engine::AiMark;
 use fs_engine_bevy::{Area, Origin, Paint, outside, overlaps};
 
 fn area(x: i32, y: i32, width: u32, height: u32) -> Area {

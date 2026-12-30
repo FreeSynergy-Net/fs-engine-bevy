@@ -8,7 +8,7 @@
 mod common;
 
 use common::{draw, engine_or_skip, trusted, window};
-use fs_core_compositor_scene::{AiMark, EngineFailure, SceneCode, engine_failed};
+use fs_core_engine::{AiMark, EngineFailure, SceneCode, engine_failed};
 use fs_engine_bevy::{
     AdapterChoice, BevyEngine, EngineSettings, NoPictures, RenderFailure, encode_failed,
     refusal_for,

@@ -4,7 +4,7 @@
 //!
 //! Written with AI help (Claude Sonnet 5.5).
 
-use fs_core_compositor_scene::{EXTENT_CODE_CEILING, SceneBounds, SceneCode, SceneRefusal, refuse};
+use fs_core_engine::{EXTENT_CODE_CEILING, SceneBounds, SceneCode, SceneRefusal, refuse};
 
 /// The ceiling of the bytes of one frame texture in the code (4 bytes per pixel).
 pub const TEXTURE_BYTES_CODE_CEILING: u64 = 1 << 30;

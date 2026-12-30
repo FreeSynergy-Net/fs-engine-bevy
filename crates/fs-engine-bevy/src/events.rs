@@ -10,9 +10,7 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use fs_core_compositor_scene::{
-    DrawTarget, RawInput, Routed, Scene, SceneEvent, TrustedEvent, route_input,
-};
+use fs_core_engine::{DrawTarget, RawInput, Routed, Scene, SceneEvent, TrustedEvent, route_input};
 
 /// The most events kept per queue between two `deliver` calls; older ones are dropped first.
 pub const EVENTS_CODE_CEILING: usize = 4096;
@@ -46,6 +44,13 @@ impl EventQueue {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Drops the scene and both queues of `target` (the window is gone); an unknown target is a no-op.
+    pub fn forget(&self, target: DrawTarget) {
+        if let Ok(mut inner) = self.inner.lock() {
+            inner.targets.remove(&target);
+        }
     }
 
     /// Remembers the scene a target drew last (replaces the earlier one of that target).

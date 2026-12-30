@@ -7,10 +7,10 @@
 
 use std::sync::Arc;
 
-use fs_core_compositor_scene::{
-    CheckedScene, ConnectionAudience, DrawTarget, EngineCapabilities, EngineDraw, EngineFailure,
-    Frame, FrameFormat, MaxSize, RawInput, Routed, SceneCode, SceneEvent, SceneRefusal,
-    TrustedEvent, engine_failed, refuse,
+use fs_core_engine::{
+    CheckedScene, ConnectionAudience, Cursor, DrawTarget, EngineCapabilities, EngineDraw,
+    EngineFailure, EngineProfile, Frame, FrameFormat, LookName, MaxSize, NodeId, RawInput, Routed,
+    SceneCode, SceneEvent, SceneRefusal, SetText, TrustedEvent, engine_failed, refuse,
 };
 
 use crate::encode::encode_png;
@@ -85,6 +85,9 @@ impl BevyEngine {
     }
 }
 
+/// The one look this engine draws in: it has no theme of its own yet, only the palette of its settings (card).
+const LOOK: &str = "default";
+
 impl EngineDraw for BevyEngine {
     fn capabilities(&self) -> EngineCapabilities {
         let limits = &self.settings.limits;
@@ -95,6 +98,8 @@ impl EngineDraw for BevyEngine {
                 height: limits.max_height(),
             },
             formats: vec![FrameFormat::Png],
+            looks: vec![LookName::parse(LOOK).expect("a look name")],
+            profile: EngineProfile::default(),
         }
     }
 
@@ -107,6 +112,7 @@ impl EngineDraw for BevyEngine {
             palette: &self.settings.palette,
             pictures: self.pictures.as_ref(),
         };
+        self.capabilities().check_look(scene.scene())?;
         let plan = plan_scene(scene, &mapping)?;
         let pixels = self
             .worker
@@ -135,5 +141,24 @@ impl EngineDraw for BevyEngine {
             return Err(refuse(SceneCode::TrustedEventsNeedCompositorAudience));
         }
         Ok(self.events.take_trusted(target))
+    }
+
+    /// A drawn scene has no editable text in this engine (it only draws): the host's text is not kept, and nothing says whether the node
+    /// exists (the contract: an unknown node is a no-op, no refusal).
+    fn set_text(
+        &self,
+        _target: DrawTarget,
+        _node: NodeId,
+        _text: SetText,
+    ) -> Result<(), SceneRefusal> {
+        Ok(())
+    }
+
+    /// A headless engine has no pointer: the shape is ignored.
+    fn set_cursor(&self, _target: DrawTarget, _cursor: Cursor) {}
+
+    /// The window is gone: the scene and the queues of the target are dropped.
+    fn forget(&self, target: DrawTarget) {
+        self.events.forget(target);
     }
 }

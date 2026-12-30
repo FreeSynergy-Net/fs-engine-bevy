@@ -4,7 +4,7 @@
 //!
 //! Written with AI help (Claude Sonnet 5.5).
 
-use fs_core_compositor_scene::{BlockName, SceneCode, SceneRefusal, refuse};
+use fs_core_engine::{BlockName, SceneCode, SceneRefusal, refuse};
 
 /// How a block is drawn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

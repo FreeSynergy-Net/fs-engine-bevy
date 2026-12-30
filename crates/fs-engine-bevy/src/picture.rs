@@ -4,7 +4,7 @@
 //!
 //! Written with AI help (Claude Sonnet 5.5).
 
-use fs_core_compositor_scene::PictureName;
+use fs_core_engine::PictureName;
 
 /// A picture as raw pixels: four bytes per pixel (red, green, blue, alpha), row by row.
 #[derive(Clone, Debug, PartialEq, Eq)]
