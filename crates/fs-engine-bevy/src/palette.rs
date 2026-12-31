@@ -25,6 +25,10 @@ pub struct Palette {
     pub hover: Rgba,
     /// The bar of the row under the keyboard.
     pub focus: Rgba,
+    /// A refused value of a form field: the border of its box and the text of the refusal.
+    pub problem: Rgba,
+    /// A value shown as a link (display form): the color of its text and of its underline.
+    pub link: Rgba,
     /// The tile shown while a picture is unknown.
     pub placeholder: Rgba,
     /// The trusted layer (frame, prompt).
@@ -47,6 +51,8 @@ impl Default for Palette {
             input: Rgba([0x1b, 0x1e, 0x26, 0xff]),
             hover: Rgba([0x35, 0x3b, 0x4a, 0xff]),
             focus: Rgba([0xf2, 0xb7, 0x05, 0xff]),
+            problem: Rgba([0xd9, 0x4c, 0x3d, 0xff]),
+            link: Rgba([0x6c, 0xb4, 0xff, 0xff]),
             placeholder: Rgba([0x80, 0x80, 0x80, 0xff]),
             trusted: Rgba([0x0b, 0x5c, 0xad, 0xff]),
             trusted_text: Rgba([0xff, 0xff, 0xff, 0xff]),

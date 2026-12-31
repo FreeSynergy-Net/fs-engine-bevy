@@ -97,3 +97,86 @@ fn a_display_row_has_no_input_box() {
     ));
     assert_eq!(plain, display + 1);
 }
+
+fn text_colors(field: Node) -> Vec<(String, fs_engine_bevy::Rgba)> {
+    plan(&window(vec![field], trusted(AiMark::Absent)))
+        .unwrap()
+        .items
+        .iter()
+        .filter_map(|item| match &item.paint {
+            Paint::Text { text, color, .. } if text != "Tasks" => Some((text.clone(), *color)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_problem_takes_the_place_of_the_hint_in_its_color_and_the_box_gets_a_border() {
+    let palette = fs_engine_bevy::Palette::default();
+    let slots = |with_problem: bool| {
+        let mut slots = vec![
+            text("label", "Mail"),
+            text("value", "ab"),
+            text("hint", "an address"),
+        ];
+        if with_problem {
+            slots.push(text("problem", "a mail address needs an at sign"));
+        }
+        slots
+    };
+    let plain = fills(field(72, slots(false)));
+    assert_eq!(fills(field(72, slots(true))), plain + 1);
+    let colors = text_colors(field(72, slots(true)));
+    assert!(
+        colors
+            .iter()
+            .any(|(t, c)| t == "a mail address needs an at sign" && *c == palette.problem),
+        "{colors:?}"
+    );
+    assert!(colors.iter().all(|(t, _)| t != "an address"), "{colors:?}");
+}
+
+#[test]
+fn an_empty_problem_is_no_problem() {
+    let slots = vec![
+        text("value", "ab"),
+        text("hint", "an address"),
+        text("problem", ""),
+    ];
+    let colors = text_colors(field(72, slots));
+    assert!(colors.iter().any(|(t, _)| t == "an address"), "{colors:?}");
+}
+
+#[test]
+fn a_display_value_with_a_link_is_drawn_in_the_link_color_with_an_underline() {
+    let palette = fs_engine_bevy::Palette::default();
+    let display = |with_link: bool| {
+        let mut slots = vec![
+            text("label", "Mail"),
+            text("value", "ab@example.org"),
+            (SlotName::parse("display").unwrap(), SlotValue::Flag(true)),
+        ];
+        if with_link {
+            slots.push(text("link", "mailto:ab@example.org"));
+        }
+        slots
+    };
+    let plain = fills(field(72, display(false)));
+    assert_eq!(fills(field(72, display(true))), plain + 1);
+    let colors = text_colors(field(72, display(true)));
+    assert!(
+        colors
+            .iter()
+            .any(|(t, c)| t == "ab@example.org" && *c == palette.link),
+        "{colors:?}"
+    );
+}
+
+#[test]
+fn a_link_in_an_input_field_is_ignored_and_an_input_hint_draws_nothing() {
+    let base = vec![text("value", "ab")];
+    let mut more = base.clone();
+    more.push(text("link", "mailto:ab"));
+    more.push(text("input-hint", "email"));
+    assert_eq!(fills(field(72, more)), fills(field(72, base)));
+}
