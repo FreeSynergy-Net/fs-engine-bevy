@@ -15,6 +15,10 @@ pub struct Palette {
     pub area: Rgba,
     /// The text of a client block.
     pub text: Rgba,
+    /// The head row of a grid.
+    pub head: Rgba,
+    /// A selected row of a grid.
+    pub selected: Rgba,
     /// The tile shown while a picture is unknown.
     pub placeholder: Rgba,
     /// The trusted layer (frame, prompt).
@@ -32,6 +36,8 @@ impl Default for Palette {
         Self {
             area: Rgba([0x2b, 0x2f, 0x3a, 0xff]),
             text: Rgba([0xee, 0xee, 0xee, 0xff]),
+            head: Rgba([0x3a, 0x40, 0x4f, 0xff]),
+            selected: Rgba([0x2f, 0x4f, 0x7f, 0xff]),
             placeholder: Rgba([0x80, 0x80, 0x80, 0xff]),
             trusted: Rgba([0x0b, 0x5c, 0xad, 0xff]),
             trusted_text: Rgba([0xff, 0xff, 0xff, 0xff]),

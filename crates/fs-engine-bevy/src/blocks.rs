@@ -15,6 +15,8 @@ pub enum BlockKind {
     Text,
     /// A picture (or a placeholder tile while the picture is unknown).
     Picture,
+    /// Rows and columns read only: a head of labels and the cells of the rows (`grid`, `table`).
+    Grid,
 }
 
 /// The block names the engine draws, with their kind.
@@ -24,7 +26,7 @@ pub struct BlockTable {
 }
 
 /// The default entries: a first set of common block names (the engine registry will say the real list).
-const DEFAULT_BLOCKS: [(&str, BlockKind); 11] = [
+const DEFAULT_BLOCKS: [(&str, BlockKind); 13] = [
     ("window", BlockKind::Area),
     ("panel", BlockKind::Area),
     ("list", BlockKind::Area),
@@ -34,6 +36,8 @@ const DEFAULT_BLOCKS: [(&str, BlockKind); 11] = [
     ("label", BlockKind::Text),
     ("heading", BlockKind::Text),
     ("text", BlockKind::Text),
+    ("grid", BlockKind::Grid),
+    ("table", BlockKind::Grid),
     ("image", BlockKind::Picture),
     ("avatar", BlockKind::Picture),
 ];

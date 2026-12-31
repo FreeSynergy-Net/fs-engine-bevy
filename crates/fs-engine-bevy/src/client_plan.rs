@@ -8,6 +8,7 @@ use fs_core_engine::{Node, SceneCode, SceneRefusal, SlotValue, refuse};
 
 use crate::blocks::BlockKind;
 use crate::clip::{outside, overlaps};
+use crate::grid::grid_paints;
 use crate::mapping::{Mapping, area_of};
 use crate::plan::{Area, Origin, Paint, PlanItem};
 
@@ -24,24 +25,28 @@ pub(crate) fn client_items(
         area_of(node.geometry),
         mapping.palette,
     );
-    let mut wanted = Vec::new();
+    let mut wanted: Vec<(Area, Paint)> = Vec::new();
     match kind {
-        BlockKind::Area => wanted.push(Paint::Fill(palette.area)),
-        BlockKind::Picture => wanted.push(picture(node, mapping)?),
+        BlockKind::Area => wanted.push((area, Paint::Fill(palette.area))),
+        BlockKind::Picture => wanted.push((area, picture(node, mapping)?)),
+        BlockKind::Grid => wanted = grid_paints(node, area, palette),
         BlockKind::Text => {}
     }
-    if kind != BlockKind::Picture
+    if matches!(kind, BlockKind::Area | BlockKind::Text)
         && let Some(text) = caption(node)
     {
-        wanted.push(Paint::Text {
-            text,
-            color: palette.text,
-            size: palette.text_size,
-        });
+        wanted.push((
+            area,
+            Paint::Text {
+                text,
+                color: palette.text,
+                size: palette.text_size,
+            },
+        ));
     }
     let mut items = Vec::new();
-    for paint in wanted {
-        let pieces = pieces_of(&paint, area, clip);
+    for (place, paint) in wanted {
+        let pieces = pieces_of(&paint, place, clip);
         let tile = |paint: &Paint| match paint {
             Paint::Picture {
                 bitmap: None,
@@ -49,7 +54,7 @@ pub(crate) fn client_items(
             } => Paint::Fill(*placeholder),
             other => other.clone(),
         };
-        let clipped = pieces.len() != 1 || pieces[0] != area;
+        let clipped = pieces.len() != 1 || pieces[0] != place;
         for piece in pieces {
             let paint = if clipped { tile(&paint) } else { paint.clone() };
             items.push(PlanItem {

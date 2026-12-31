@@ -19,6 +19,7 @@ mod encode;
 mod engine;
 mod events;
 mod failure;
+mod grid;
 mod headless;
 mod limits;
 mod mapping;
