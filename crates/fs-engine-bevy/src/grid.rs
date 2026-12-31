@@ -8,11 +8,12 @@
 //!
 //! Written with AI help (Claude Sonnet 5.5).
 
-use fs_core_engine::{Node, SlotValue, StateFlag};
+use fs_core_engine::{Node, StateFlag};
 
 use crate::mapping::area_of;
 use crate::palette::Palette;
 use crate::plan::{Area, Paint};
+use crate::slots::list_of;
 
 /// The most columns the painter reads (more are not drawn: a bound, so a scene cannot ask for unbounded items).
 pub(crate) const GRID_COLUMNS_MAX: usize = 64;
@@ -31,18 +32,4 @@ pub(crate) fn grid_paints(node: &Node, area: Area, palette: &Palette) -> Vec<(Ar
         }
     }
     paints
-}
-
-fn slot<'a>(node: &'a Node, name: &str) -> Option<&'a SlotValue> {
-    node.slots
-        .iter()
-        .find(|s| s.name.as_str() == name)
-        .map(|s| &s.value)
-}
-
-fn list_of<'a>(node: &'a Node, name: &str) -> &'a [Node] {
-    match slot(node, name) {
-        Some(SlotValue::List(items)) => items,
-        _ => &[],
-    }
 }

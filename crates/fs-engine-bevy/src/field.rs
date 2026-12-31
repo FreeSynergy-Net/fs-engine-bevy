@@ -7,10 +7,11 @@
 //!
 //! Written with AI help (Claude Sonnet 5.5).
 
-use fs_core_engine::{Node, SlotValue};
+use fs_core_engine::Node;
 
 use crate::palette::Palette;
 use crate::plan::{Area, Paint};
+use crate::slots::{flag_of, text_of};
 
 /// The height of one line of a field: label, value and hint each take one.
 pub(crate) const FIELD_LINE: u32 = 24;
@@ -20,7 +21,7 @@ const BOX_INSET: i32 = 2;
 /// The wanted paints of a field node: its area, then the label, the input box with the value, the hint.
 pub(crate) fn field_paints(node: &Node, area: Area, palette: &Palette) -> Vec<(Area, Paint)> {
     let mut paints = vec![(area, Paint::Fill(palette.area))];
-    let display = matches!(slot(node, "display"), Some(SlotValue::Flag(true)));
+    let display = flag_of(node, "display");
     let line = |index: u32| -> Option<Area> {
         let offset = index.checked_mul(FIELD_LINE)?;
         (offset + FIELD_LINE <= area.height).then(|| Area {
@@ -62,22 +63,5 @@ fn inset(line: Area) -> Area {
         y: line.y.saturating_add(BOX_INSET),
         width: line.width.saturating_sub(by),
         height: line.height.saturating_sub(by),
-    }
-}
-
-fn slot<'a>(node: &'a Node, name: &str) -> Option<&'a SlotValue> {
-    node.slots
-        .iter()
-        .find(|s| s.name.as_str() == name)
-        .map(|s| &s.value)
-}
-
-/// A text slot as shown: a text, a number, or a secret as four dots (no content, no length).
-fn text_of(node: &Node, name: &str) -> Option<String> {
-    match slot(node, name) {
-        Some(SlotValue::Text(text)) => Some(text.as_str().to_owned()),
-        Some(SlotValue::Number(number)) => Some(number.to_string()),
-        Some(SlotValue::Masked) => Some("\u{2022}\u{2022}\u{2022}\u{2022}".to_owned()),
-        _ => None,
     }
 }

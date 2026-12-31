@@ -28,6 +28,7 @@ mod palette;
 mod picture;
 mod plan;
 mod settings;
+mod slots;
 mod trusted_plan;
 mod worker;
 mod world;
