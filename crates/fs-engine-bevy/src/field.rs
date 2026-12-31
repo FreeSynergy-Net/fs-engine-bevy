@@ -42,7 +42,7 @@ pub(crate) fn field_paints(node: &Node, area: Area, palette: &Palette) -> Vec<(A
         size: palette.text_size,
     };
     let problem = text_of(node, "problem").filter(|text| !text.is_empty());
-    let link = display && text_of(node, "link").is_some_and(|text| !text.is_empty());
+    let as_link = display && text_of(node, "link").is_some_and(|text| !text.is_empty());
     if let (Some(place), Some(label)) = (line(0), text_of(node, "label")) {
         paints.push((place, ink(label, palette.text)));
     }
@@ -54,10 +54,10 @@ pub(crate) fn field_paints(node: &Node, area: Area, palette: &Palette) -> Vec<(A
             paints.push((inset(place), Paint::Fill(palette.input)));
         }
         if let Some(value) = text_of(node, "value") {
-            let color = if link { palette.link } else { palette.text };
+            let color = if as_link { palette.link } else { palette.text };
             paints.push((inset(place), ink(value, color)));
         }
-        if link {
+        if as_link {
             let inner = inset(place);
             paints.push((
                 Area {
