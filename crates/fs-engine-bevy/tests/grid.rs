@@ -161,5 +161,5 @@ fn a_sorted_head_shows_a_mark_and_an_unsorted_one_does_not() {
     };
     assert_eq!(marks("ascending"), ["\u{25b2}"]);
     assert_eq!(marks("descending"), ["\u{25bc}"]);
-    assert!(marks("none").is_empty());
+    assert_eq!(marks("none").len(), 0);
 }
