@@ -8,7 +8,7 @@
 mod common;
 
 use common::{node, plan, trusted, window, with_text};
-use fs_core_engine::{AiMark, Node, NodeState, SlotName, SlotValue, StateFlag};
+use fs_core_engine::{AiMark, DisplayText, Node, NodeState, SlotName, SlotValue, StateFlag};
 use fs_engine_bevy::Paint;
 
 /// A head or a cell: a node of the supported block `text` at its own place, with the text `label`.
@@ -113,4 +113,53 @@ fn a_grid_without_columns_still_draws_its_area() {
             .iter()
             .any(|item| matches!(item.paint, Paint::Fill(_)) && item.area.width == 50)
     );
+}
+
+fn with_state(row: Node, flag: StateFlag) -> Node {
+    row.with_state(NodeState::default().with(flag))
+}
+
+#[test]
+fn hover_and_the_keyboard_row_add_their_own_paints_and_selected_wins_over_hover() {
+    let plain = fills(grid(&["A"], vec![row(3, 58, &["x"], false)]));
+    let hovered = with_state(row(3, 58, &["x"], false), StateFlag::Hovered);
+    assert_eq!(fills(grid(&["A"], vec![hovered])), plain + 1);
+    let focused = with_state(row(3, 58, &["x"], false), StateFlag::Focused);
+    assert_eq!(fills(grid(&["A"], vec![focused])), plain + 1);
+    let both = row(3, 58, &["x"], false).with_state(
+        NodeState::default()
+            .with(StateFlag::Selected)
+            .with(StateFlag::Hovered),
+    );
+    assert_eq!(
+        fills(grid(&["A"], vec![both])),
+        plain + 1,
+        "one fill, not two"
+    );
+}
+
+#[test]
+fn a_sorted_head_shows_a_mark_and_an_unsorted_one_does_not() {
+    let sorted = |order: &str| {
+        let head = labelled(10, "Name", (0, 30, 100, 28)).with_slot(
+            SlotName::parse("order").unwrap(),
+            SlotValue::Text(DisplayText::new(order).unwrap()),
+        );
+        node(2, "grid", (0, 30, 200, 100))
+            .with_slot(
+                SlotName::parse("columns").unwrap(),
+                SlotValue::List(vec![head]),
+            )
+            .with_slot(SlotName::parse("rows").unwrap(), SlotValue::List(vec![]))
+    };
+    let marks = |order: &str| -> Vec<String> {
+        texts(sorted(order))
+            .into_iter()
+            .map(|(text, _, _)| text)
+            .filter(|text| text != "Name" && text != order)
+            .collect()
+    };
+    assert_eq!(marks("ascending"), ["\u{25b2}"]);
+    assert_eq!(marks("descending"), ["\u{25bc}"]);
+    assert!(marks("none").is_empty());
 }
