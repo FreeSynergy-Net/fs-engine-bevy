@@ -9,15 +9,31 @@ use std::sync::Mutex;
 use std::sync::mpsc::{Sender, channel};
 use std::thread;
 
+use crate::field_editor::{FieldCommand, FieldReading};
 use crate::headless::{Headless, RenderFailure, RenderedPixels};
 use crate::plan::WorldPlan;
 use crate::settings::AdapterChoice;
 
 type Reply = Sender<Result<RenderedPixels, RenderFailure>>;
 
+/// What the render thread is asked to do: draw a plan, edit a field, or drop the editors of a window.
+enum Job {
+    Render(WorldPlan, Reply),
+    Edit(Box<EditJob>, Sender<Option<FieldReading>>),
+    Forget(Vec<(u64, u64)>),
+}
+
+/// One edit of a field: the key, the text the editor starts with, a text the host set (and its cursor), and the commands.
+struct EditJob {
+    key: (u64, u64),
+    initial: String,
+    set: Option<(String, Option<usize>)>,
+    commands: Vec<FieldCommand>,
+}
+
 /// A handle to the render thread.
 pub struct Worker {
-    jobs: Mutex<Sender<(WorldPlan, Reply)>>,
+    jobs: Mutex<Sender<Job>>,
     adapter: String,
 }
 
@@ -27,7 +43,7 @@ impl Worker {
     /// # Errors
     /// [`RenderFailure::NoAdapter`] when the renderer could not start.
     pub fn start(choice: AdapterChoice) -> Result<Self, RenderFailure> {
-        let (jobs, mailbox) = channel::<(WorldPlan, Reply)>();
+        let (jobs, mailbox) = channel::<Job>();
         let (ready, started) = channel();
         let spawned = thread::Builder::new()
             .name("fs-engine-bevy-render".to_owned())
@@ -37,8 +53,22 @@ impl Worker {
                 }
                 Ok(mut headless) => {
                     let _ = ready.send(Ok(headless.adapter_name()));
-                    while let Ok((plan, reply)) = mailbox.recv() {
-                        let _ = reply.send(headless.render(&plan));
+                    while let Ok(job) = mailbox.recv() {
+                        match job {
+                            Job::Render(plan, reply) => {
+                                let _ = reply.send(headless.render(&plan));
+                            }
+                            Job::Edit(job, reply) => {
+                                let set = job.set.as_ref().map(|(text, at)| (text.as_str(), *at));
+                                let _ = reply.send(headless.edit_field(
+                                    job.key,
+                                    &job.initial,
+                                    set,
+                                    &job.commands,
+                                ));
+                            }
+                            Job::Forget(keys) => headless.forget_fields(&keys),
+                        }
                     }
                 }
             });
@@ -73,8 +103,41 @@ impl Worker {
         self.jobs
             .lock()
             .map_err(|_| RenderFailure::Stopped)?
-            .send((plan, reply))
+            .send(Job::Render(plan, reply))
             .map_err(|_| RenderFailure::Stopped)?;
         answer.recv().map_err(|_| RenderFailure::Stopped)?
+    }
+
+    /// Edits a field on the thread; `None` when the editor is gone.
+    ///
+    /// # Errors
+    /// [`RenderFailure::Stopped`] when the thread is gone.
+    pub fn edit_field(
+        &self,
+        key: (u64, u64),
+        initial: &str,
+        set: Option<(&str, Option<usize>)>,
+        commands: Vec<FieldCommand>,
+    ) -> Result<Option<FieldReading>, RenderFailure> {
+        let (reply, answer) = channel();
+        let job = EditJob {
+            key,
+            initial: initial.to_owned(),
+            set: set.map(|(text, at)| (text.to_owned(), at)),
+            commands,
+        };
+        self.jobs
+            .lock()
+            .map_err(|_| RenderFailure::Stopped)?
+            .send(Job::Edit(Box::new(job), reply))
+            .map_err(|_| RenderFailure::Stopped)?;
+        answer.recv().map_err(|_| RenderFailure::Stopped)
+    }
+
+    /// Drops the editors with these keys (the window is gone); a stopped thread has none.
+    pub fn forget_fields(&self, keys: Vec<(u64, u64)>) {
+        if let Ok(jobs) = self.jobs.lock() {
+            let _ = jobs.send(Job::Forget(keys));
+        }
     }
 }

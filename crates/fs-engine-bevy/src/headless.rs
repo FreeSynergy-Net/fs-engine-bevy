@@ -5,6 +5,7 @@
 //!
 //! Written with AI help (Claude Sonnet 5.5).
 
+use std::collections::HashMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex};
 
@@ -20,12 +21,17 @@ use bevy::render::settings::{RenderCreation, WgpuSettings};
 use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured};
 use bevy::window::{ExitCondition, WindowPlugin};
 
+use crate::field_editor::{
+    FieldCommand, FieldReading, queue_edits, read, replace_text, spawn_editor,
+};
 use crate::plan::WorldPlan;
 use crate::settings::AdapterChoice;
 use crate::world::spawn_plan;
 
 /// Frames pumped before the screenshot so text layout and uploads are done.
 const WARMUP_FRAMES: u32 = 3;
+/// Frames pumped after the edits of a field, so the editor has applied them.
+const EDIT_FRAMES: u32 = 2;
 /// Frames waited at most for the screenshot to arrive.
 const CAPTURE_FRAMES: u32 = 16;
 
@@ -55,6 +61,7 @@ pub enum RenderFailure {
 /// The app that renders plans.
 pub struct Headless {
     apps: SubApps,
+    fields: HashMap<(u64, u64), Entity>,
 }
 
 impl Headless {
@@ -93,7 +100,10 @@ impl Headless {
             std::mem::take(app.sub_apps_mut())
         }));
         let started = built
-            .map(|apps| Self { apps })
+            .map(|apps| Self {
+                apps,
+                fields: HashMap::new(),
+            })
             .map_err(|why| RenderFailure::NoAdapter(panic_text(why.as_ref())))?;
         // Bevy falls back to another adapter when the named one is missing; a named adapter is a request, so that is refused here.
         if let AdapterChoice::Named(wanted) = choice {
@@ -124,6 +134,39 @@ impl Headless {
                 submission_index: None,
                 timeout: None,
             });
+        }
+    }
+
+    /// Edits the field `key`: the editor is made with `initial` when it does not exist yet; a `set` text replaces the text first (the cursor
+    /// at `cursor` or at the end); then the commands are applied. Answers what the editor holds, `None` when it is gone.
+    pub fn edit_field(
+        &mut self,
+        key: (u64, u64),
+        initial: &str,
+        set: Option<(&str, Option<usize>)>,
+        commands: &[FieldCommand],
+    ) -> Option<FieldReading> {
+        let world = self.apps.main.world_mut();
+        let entity = *self
+            .fields
+            .entry(key)
+            .or_insert_with(|| spawn_editor(world, initial));
+        if let Some((text, cursor)) = set {
+            replace_text(world, entity, text, cursor);
+        }
+        queue_edits(world, entity, commands);
+        for _ in 0..EDIT_FRAMES {
+            self.pump();
+        }
+        read(self.apps.main.world(), entity)
+    }
+
+    /// Drops the editors of the fields in `keys` (the window is gone).
+    pub fn forget_fields(&mut self, keys: &[(u64, u64)]) {
+        for key in keys {
+            if let Some(entity) = self.fields.remove(key) {
+                self.apps.main.world_mut().despawn(entity);
+            }
         }
     }
 

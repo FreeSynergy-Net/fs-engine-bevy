@@ -14,12 +14,12 @@ pedantic = { level = "warn", priority = -1 }
 
 [dependencies]
 # The draw contract this crate implements.
-fs-core-engine = { version = "0.2.0", registry = "freesynergy" }
+fs-core-engine = { version = "0.3.0", registry = "freesynergy" }
 # PNG encoder for the golden pictures (foreign code, pure Rust).
 png = "0.18"
 # Foreign code, wrapped and never forked: headless offscreen rendering only (no windowing, no audio, no default features).
 bevy = { version = "=0.20.1", default-features = false, features = [
     "std", "multi_threaded", "async_executor", "bevy_asset", "bevy_render", "bevy_core_pipeline", "bevy_camera", "bevy_color", "bevy_image",
-    "bevy_sprite", "bevy_sprite_render", "bevy_text", "default_font", "bevy_shader", "bevy_window", "bevy_post_process", "tonemapping_luts",
+    "bevy_sprite", "bevy_sprite_render", "bevy_text", "bevy_clipboard", "default_font", "bevy_shader", "bevy_window", "bevy_post_process", "tonemapping_luts",
     "zstd_rust", "reflect_auto_register",
 ] }

@@ -13,6 +13,7 @@ use fs_core_engine::{
     SceneCode, SceneEvent, SceneRefusal, SetText, TrustedEvent, engine_failed, refuse,
 };
 
+use crate::editing::{Editing, command_for};
 use crate::encode::encode_png;
 use crate::events::EventQueue;
 use crate::failure::{encode_failed, refusal_for};
@@ -43,6 +44,7 @@ pub struct BevyEngine {
     pictures: Arc<dyn PictureSource>,
     worker: Worker,
     events: EventQueue,
+    editing: Editing,
 }
 
 impl BevyEngine {
@@ -68,6 +70,7 @@ impl BevyEngine {
             pictures,
             worker,
             events: EventQueue::new(),
+            editing: Editing::default(),
         })
     }
 
@@ -78,10 +81,31 @@ impl BevyEngine {
     }
 
     /// Routes an input the host read for `target` with the routing function of the contract and queues the result for `deliver_client`
-    /// or `deliver_trusted`. `None` when the target drew no frame yet.
+    /// or `deliver_trusted`. `None` when the target drew no frame yet. Typed text and editing keys on an editable `form-field` go to
+    /// the editor of that field instead: what the host gets is the `Edited` or `Selected` gesture the editing made, never the raw input.
     #[must_use]
     pub fn input(&self, target: DrawTarget, input: RawInput) -> Option<Routed> {
-        self.events.route(target, input)
+        let routed = self.events.decide(target, input)?;
+        if let Routed::Client(event) = &routed
+            && let Some(command) = command_for(&event.gesture)
+            && let Some(info) = self.events.field_info(target, event.node)
+        {
+            let gestures = self
+                .editing
+                .command(&self.worker, target, event.node, &info, command);
+            for gesture in gestures {
+                self.events.push_client(
+                    target,
+                    SceneEvent {
+                        node: event.node,
+                        gesture,
+                    },
+                );
+            }
+            return Some(routed);
+        }
+        self.events.queue(target, routed.clone());
+        Some(routed)
     }
 }
 
@@ -143,14 +167,18 @@ impl EngineDraw for BevyEngine {
         Ok(self.events.take_trusted(target))
     }
 
-    /// A drawn scene has no editable text in this engine (it only draws): the host's text is not kept, and nothing says whether the node
-    /// exists (the contract: an unknown node is a no-op, no refusal).
+    /// The host sets the text of an editable field: the editor takes it (a node that is no editable field is a no-op, no refusal, as the
+    /// contract says), and no gesture goes back for it.
     fn set_text(
         &self,
-        _target: DrawTarget,
-        _node: NodeId,
-        _text: SetText,
+        target: DrawTarget,
+        node: NodeId,
+        text: SetText,
     ) -> Result<(), SceneRefusal> {
+        if let Some(info) = self.events.field_info(target, node) {
+            self.editing
+                .set_text(&self.worker, target, node, &info, &text);
+        }
         Ok(())
     }
 
@@ -160,5 +188,6 @@ impl EngineDraw for BevyEngine {
     /// The window is gone: the scene and the queues of the target are dropped.
     fn forget(&self, target: DrawTarget) {
         self.events.forget(target);
+        self.editing.forget(&self.worker, target);
     }
 }
