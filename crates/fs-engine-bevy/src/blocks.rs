@@ -17,6 +17,8 @@ pub enum BlockKind {
     Picture,
     /// Rows and columns read only: a head of labels and the cells of the rows (`grid`, `table`).
     Grid,
+    /// A form row read only: label, value in an input box, hint (`form-field`).
+    Field,
 }
 
 /// The block names the engine draws, with their kind.
@@ -26,7 +28,7 @@ pub struct BlockTable {
 }
 
 /// The default entries: a first set of common block names (the engine registry will say the real list).
-const DEFAULT_BLOCKS: [(&str, BlockKind); 13] = [
+const DEFAULT_BLOCKS: [(&str, BlockKind); 14] = [
     ("window", BlockKind::Area),
     ("panel", BlockKind::Area),
     ("list", BlockKind::Area),
@@ -38,6 +40,7 @@ const DEFAULT_BLOCKS: [(&str, BlockKind); 13] = [
     ("text", BlockKind::Text),
     ("grid", BlockKind::Grid),
     ("table", BlockKind::Grid),
+    ("form-field", BlockKind::Field),
     ("image", BlockKind::Picture),
     ("avatar", BlockKind::Picture),
 ];

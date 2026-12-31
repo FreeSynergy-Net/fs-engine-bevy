@@ -8,6 +8,7 @@ use fs_core_engine::{Node, SceneCode, SceneRefusal, SlotValue, refuse};
 
 use crate::blocks::BlockKind;
 use crate::clip::{outside, overlaps};
+use crate::field::field_paints;
 use crate::grid::grid_paints;
 use crate::mapping::{Mapping, area_of};
 use crate::plan::{Area, Origin, Paint, PlanItem};
@@ -30,6 +31,7 @@ pub(crate) fn client_items(
         BlockKind::Area => wanted.push((area, Paint::Fill(palette.area))),
         BlockKind::Picture => wanted.push((area, picture(node, mapping)?)),
         BlockKind::Grid => wanted = grid_paints(node, area, palette),
+        BlockKind::Field => wanted = field_paints(node, area, palette),
         BlockKind::Text => {}
     }
     if matches!(kind, BlockKind::Area | BlockKind::Text)

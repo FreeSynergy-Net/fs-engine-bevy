@@ -19,6 +19,8 @@ pub struct Palette {
     pub head: Rgba,
     /// A selected row of a grid.
     pub selected: Rgba,
+    /// The input box of a form field.
+    pub input: Rgba,
     /// The tile shown while a picture is unknown.
     pub placeholder: Rgba,
     /// The trusted layer (frame, prompt).
@@ -38,6 +40,7 @@ impl Default for Palette {
             text: Rgba([0xee, 0xee, 0xee, 0xff]),
             head: Rgba([0x3a, 0x40, 0x4f, 0xff]),
             selected: Rgba([0x2f, 0x4f, 0x7f, 0xff]),
+            input: Rgba([0x1b, 0x1e, 0x26, 0xff]),
             placeholder: Rgba([0x80, 0x80, 0x80, 0xff]),
             trusted: Rgba([0x0b, 0x5c, 0xad, 0xff]),
             trusted_text: Rgba([0xff, 0xff, 0xff, 0xff]),
