@@ -1,5 +1,5 @@
-//! Rows of the grid painter as a plan: the head labels, the cells of the rows as texts, the selected row marked, rows below the node
-//! dropped, and a grid with no columns still draws its own area.
+//! Rows of the grid painter as a plan, over the shape the compositor builds: head nodes and row nodes with their own geometry, cells
+//! under the heads, a selected row marked by its node state. The painter paints what is given: nothing is laid out by the engine.
 //!
 //! Pattern: Pure rows over the plan (no GPU).
 //!
@@ -8,23 +8,28 @@
 mod common;
 
 use common::{node, plan, trusted, window, with_text};
-use fs_core_engine::{AiMark, Node, SlotName, SlotValue};
+use fs_core_engine::{AiMark, Node, NodeState, SlotName, SlotValue, StateFlag};
 use fs_engine_bevy::Paint;
 
-fn labelled(id: u64, label: &str) -> Node {
-    with_text(node(id, "cell", (0, 0, 1, 1)), label)
+/// A head or a cell: a node of the supported block `text` at its own place, with the text `label`.
+fn labelled(id: u64, label: &str, area: (i32, i32, u32, u32)) -> Node {
+    with_text(node(id, "text", area), label)
 }
 
-fn row(id: u64, cells: &[&str], selected: bool) -> Node {
+/// A row at `y` with one cell per label under heads of 100 pixels.
+fn row(id: u64, y: i32, cells: &[&str], selected: bool) -> Node {
     let items = cells
         .iter()
         .enumerate()
-        .map(|(at, label)| labelled(id * 100 + at as u64, label))
+        .map(|(at, label)| {
+            let x = i32::try_from(at).unwrap() * 100;
+            labelled(id * 100 + at as u64, label, (x, y, 100, 28))
+        })
         .collect();
-    let mut row = node(id, "row", (0, 0, 1, 1))
+    let mut row = node(id, "row", (0, y, 200, 28))
         .with_slot(SlotName::parse("cells").unwrap(), SlotValue::List(items));
     if selected {
-        row = row.with_slot(SlotName::parse("selected").unwrap(), SlotValue::Flag(true));
+        row = row.with_state(NodeState::default().with(StateFlag::Selected));
     }
     row
 }
@@ -33,66 +38,69 @@ fn grid(columns: &[&str], rows: Vec<Node>) -> Node {
     let heads = columns
         .iter()
         .enumerate()
-        .map(|(at, label)| labelled(10 + at as u64, label))
+        .map(|(at, label)| {
+            let x = i32::try_from(at).unwrap() * 100;
+            labelled(10 + at as u64, label, (x, 30, 100, 28))
+        })
         .collect();
-    node(2, "grid", (0, 30, 200, 70))
+    node(2, "grid", (0, 30, 200, 100))
         .with_slot(SlotName::parse("columns").unwrap(), SlotValue::List(heads))
         .with_slot(SlotName::parse("rows").unwrap(), SlotValue::List(rows))
 }
 
-fn texts(grid: Node) -> Vec<(String, i32, i32, u32)> {
+fn texts(grid: Node) -> Vec<(String, i32, i32)> {
     let plan = plan(&window(vec![grid], trusted(AiMark::Absent))).unwrap();
     plan.items
         .iter()
         .filter_map(|item| match &item.paint {
             Paint::Text { text, .. } if text != "Tasks" => {
-                Some((text.clone(), item.area.x, item.area.y, item.area.width))
+                Some((text.clone(), item.area.x, item.area.y))
             }
             _ => None,
         })
         .collect()
 }
 
+fn fills(grid: Node) -> usize {
+    plan(&window(vec![grid], trusted(AiMark::Absent)))
+        .unwrap()
+        .items
+        .iter()
+        .filter(|item| matches!(item.paint, Paint::Fill(_)))
+        .count()
+}
+
 #[test]
-fn the_head_and_the_cells_are_texts_in_equal_columns() {
+fn the_heads_and_the_cells_are_texts_at_the_places_the_compositor_gave() {
     let found = texts(grid(
         &["Name", "Done"],
-        vec![row(3, &["Write", "yes"], false)],
+        vec![row(3, 58, &["Write", "yes"], false)],
     ));
     assert_eq!(
         found,
         [
-            ("Name".to_owned(), 0, 30, 100),
-            ("Done".to_owned(), 100, 30, 100),
-            ("Write".to_owned(), 0, 58, 100),
-            ("yes".to_owned(), 100, 58, 100),
+            ("Name".to_owned(), 0, 30),
+            ("Done".to_owned(), 100, 30),
+            ("Write".to_owned(), 0, 58),
+            ("yes".to_owned(), 100, 58),
         ]
     );
 }
 
 #[test]
 fn a_selected_row_gets_its_own_fill_and_an_unselected_one_does_not() {
-    let fills = |selected| {
-        let scene = window(
-            vec![grid(&["A"], vec![row(3, &["x"], selected)])],
-            trusted(AiMark::Absent),
-        );
-        plan(&scene)
-            .unwrap()
-            .items
-            .iter()
-            .filter(|item| matches!(item.paint, Paint::Fill(_)))
-            .count()
-    };
-    assert_eq!(fills(true), fills(false) + 1);
+    let selected = fills(grid(&["A"], vec![row(3, 58, &["x"], true)]));
+    let plain = fills(grid(&["A"], vec![row(3, 58, &["x"], false)]));
+    assert_eq!(selected, plain + 1);
 }
 
 #[test]
-fn rows_below_the_node_are_not_drawn() {
-    // the node is 70 high and a line is 28: the head and ONE row fit
-    let rows = (0..5).map(|n| row(3 + n, &["r"], false)).collect();
-    let found = texts(grid(&["A"], rows));
-    assert_eq!(found.iter().filter(|t| t.0 == "r").count(), 1);
+fn a_cell_without_a_label_paints_no_text() {
+    let mut empty = row(3, 58, &["", "b"], false);
+    empty = empty.with_state(NodeState::default());
+    let found = texts(grid(&["A", "B"], vec![empty]));
+    assert!(found.iter().all(|(text, _, _)| !text.is_empty()));
+    assert!(found.iter().any(|(text, _, _)| text == "b"));
 }
 
 #[test]

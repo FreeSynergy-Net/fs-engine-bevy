@@ -1,100 +1,46 @@
-//! The painter of the block `grid` (and `table`), read only: a head row with the labels of the columns and one row per row node, the
-//! cells as texts, a selected row marked by its own fill. The node carries the slot `columns` (a list of nodes, each with the text `label`)
-//! and `rows` (a list of nodes, each with the list `cells` of nodes with the text `label`, and the flag `selected`). Widths are equal
-//! shares of the node (the `width` and `share` numbers of a column are a card); rows below the node are not drawn.
+//! The painter of the block `grid` (and `table`), read only. The compositor already places every part: the grid node carries `columns`
+//! (a list of head nodes, each with its geometry and the text `label`) and `rows` (a list of row nodes with their geometry, the list
+//! `cells` of cell nodes with their geometry and the text `label`, and the state flag `selected` on a selected row). The painter paints
+//! what is given: a fill under each head, the labels, a fill under a selected row, the texts of the cells. No layout of its own.
 //!
 //! Pattern: Builder (a pure function from a node to the cells it paints; no GPU, so the rows test it as a plan).
 //!
 //! Written with AI help (Claude Sonnet 5.5).
 
-use fs_core_engine::{Node, SlotValue};
+use fs_core_engine::{Node, SlotValue, StateFlag};
 
+use crate::mapping::area_of;
 use crate::palette::Palette;
 use crate::plan::{Area, Paint};
 
-/// The most columns and rows the painter reads (more are not drawn: a bound, so a scene cannot ask for unbounded items).
+/// The most columns the painter reads (more are not drawn: a bound, so a scene cannot ask for unbounded items).
 pub(crate) const GRID_COLUMNS_MAX: usize = 64;
 /// The most rows the painter reads.
 pub(crate) const GRID_ROWS_MAX: usize = 512;
 
-/// The wanted paints of a grid node: its own area first, then the head, then the rows, each with the area it sits in.
+/// The wanted paints of a grid node: its own area first, then the heads, then the rows, each with the area it sits in.
 pub(crate) fn grid_paints(node: &Node, area: Area, palette: &Palette) -> Vec<(Area, Paint)> {
-    let columns = list_of(node, "columns");
-    let rows = list_of(node, "rows");
-    let count = columns.len().clamp(1, GRID_COLUMNS_MAX);
-    let height = row_height(palette);
     let mut paints = vec![(area, Paint::Fill(palette.area))];
-    let line = |index: usize| area_line(area, index, height);
-    paints.push((line(0), Paint::Fill(palette.head)));
-    cells(
-        &mut paints,
-        line(0),
-        columns.iter().map(|c| text_of(c, "label")),
-        count,
-        palette,
-    );
-    for (at, row) in rows.iter().take(GRID_ROWS_MAX).enumerate() {
-        let place = line(at + 1);
-        if place.y + i32::try_from(place.height).unwrap_or(0)
-            > area.y + i32::try_from(area.height).unwrap_or(0)
-        {
-            break;
+    for head in list_of(node, "columns").iter().take(GRID_COLUMNS_MAX) {
+        paints.push((area_of(head.geometry), Paint::Fill(palette.head)));
+        push_text(&mut paints, head, palette);
+    }
+    for row in list_of(node, "rows").iter().take(GRID_ROWS_MAX) {
+        if row.state.has(StateFlag::Selected) {
+            paints.push((area_of(row.geometry), Paint::Fill(palette.selected)));
         }
-        if flag_of(row, "selected") {
-            paints.push((place, Paint::Fill(palette.selected)));
+        for cell in list_of(row, "cells").iter().take(GRID_COLUMNS_MAX) {
+            push_text(&mut paints, cell, palette);
         }
-        let texts = list_of(row, "cells").iter().map(|c| text_of(c, "label"));
-        cells(&mut paints, place, texts, count, palette);
     }
     paints
 }
 
-/// The height of a row: twice the text size, so a line has air above and below.
-fn row_height(palette: &Palette) -> u32 {
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    let height = (palette.text_size * 2.0).max(1.0) as u32;
-    height
-}
-
-/// The line `index` of the grid (0 = the head): the full width of the grid, one row high.
-fn area_line(area: Area, index: usize, height: u32) -> Area {
-    let offset = u32::try_from(index)
-        .unwrap_or(u32::MAX)
-        .saturating_mul(height);
-    Area {
-        x: area.x,
-        y: area
-            .y
-            .saturating_add(i32::try_from(offset).unwrap_or(i32::MAX)),
-        width: area.width,
-        height,
-    }
-}
-
-/// The texts of one line as cells of equal width (the last takes the rest); an empty or missing text paints nothing.
-fn cells(
-    paints: &mut Vec<(Area, Paint)>,
-    line: Area,
-    texts: impl Iterator<Item = Option<String>>,
-    count: usize,
-    palette: &Palette,
-) {
-    let share = line.width / u32::try_from(count).unwrap_or(1).max(1);
-    for (at, text) in texts.take(count).enumerate() {
-        let Some(text) = text.filter(|t| !t.is_empty()) else {
-            continue;
-        };
-        let index = u32::try_from(at).unwrap_or(0);
-        let x = line
-            .x
-            .saturating_add(i32::try_from(share.saturating_mul(index)).unwrap_or(0));
-        let width = if at + 1 == count {
-            line.width - share * index
-        } else {
-            share
-        };
+/// The label of a node as a text in its own area; an empty or missing label paints nothing.
+fn push_text(paints: &mut Vec<(Area, Paint)>, node: &Node, palette: &Palette) {
+    if let Some(text) = text_of(node, "label").filter(|t| !t.is_empty()) {
         paints.push((
-            Area { x, width, ..line },
+            area_of(node.geometry),
             Paint::Text {
                 text,
                 color: palette.text,
@@ -124,8 +70,4 @@ fn text_of(node: &Node, name: &str) -> Option<String> {
         Some(SlotValue::Masked) => Some("\u{2022}\u{2022}\u{2022}\u{2022}".to_owned()),
         _ => None,
     }
-}
-
-fn flag_of(node: &Node, name: &str) -> bool {
-    matches!(slot(node, name), Some(SlotValue::Flag(true)))
 }
