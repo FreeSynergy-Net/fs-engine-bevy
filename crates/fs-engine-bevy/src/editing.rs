@@ -9,7 +9,7 @@
 //! Written with AI help (Claude Sonnet 5.5).
 
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use fs_core_engine::{
     ByteRange, DrawTarget, EditQueue, Gesture, KeyName, NodeId, Revision, SetText, TextChange,
@@ -29,7 +29,7 @@ struct Synced {
 /// The editing state of all fields of an engine.
 #[derive(Default)]
 pub(crate) struct Editing {
-    fields: Mutex<HashMap<(u64, u64), Synced>>,
+    fields: Mutex<HashMap<(u64, u64), Arc<Mutex<Synced>>>>,
 }
 
 fn key_of(target: DrawTarget, node: NodeId) -> (u64, u64) {
@@ -72,6 +72,17 @@ fn range_of(selection: Option<(usize, usize)>) -> Option<ByteRange> {
 }
 
 impl Editing {
+    /// The state of one field (made with `make` when it is new): the map is locked only for this lookup, so one field never waits for
+    /// the round trip of another.
+    fn slot(&self, key: (u64, u64), make: impl FnOnce() -> Synced) -> Option<Arc<Mutex<Synced>>> {
+        let mut fields = self.fields.lock().ok()?;
+        Some(Arc::clone(
+            fields
+                .entry(key)
+                .or_insert_with(|| Arc::new(Mutex::new(make()))),
+        ))
+    }
+
     /// Applies the command of a person's input to the field `node` of `target`; answers the gestures it made (empty when nothing changed,
     /// when the editor is gone, or when the text would pass the limit: then the editor goes back to the text before).
     pub(crate) fn command(
@@ -83,15 +94,18 @@ impl Editing {
         command: FieldCommand,
     ) -> Vec<Gesture> {
         let key = key_of(target, node);
-        let Ok(mut fields) = self.fields.lock() else {
-            return Vec::new();
-        };
-        let synced = fields.entry(key).or_insert_with(|| Synced {
+        let Some(slot) = self.slot(key, || Synced {
             text: info.initial.clone(),
             cursor: info.initial.len(),
             selection: None,
             queue: EditQueue::new(Revision::first()),
-        });
+        }) else {
+            return Vec::new();
+        };
+        let Ok(mut guard) = slot.lock() else {
+            return Vec::new();
+        };
+        let synced = &mut *guard;
         let Ok(Some(reading)) = worker.edit_field(key, &info.initial, None, vec![command]) else {
             return Vec::new();
         };
@@ -121,7 +135,15 @@ impl Editing {
         set: &SetText,
     ) {
         let key = key_of(target, node);
-        let Ok(mut fields) = self.fields.lock() else {
+        let Some(slot) = self.slot(key, || Synced {
+            text: info.initial.clone(),
+            cursor: info.initial.len(),
+            selection: None,
+            queue: EditQueue::new(Revision::first()),
+        }) else {
+            return;
+        };
+        let Ok(mut synced) = slot.lock() else {
             return;
         };
         let Ok(Some(reading)) = worker.edit_field(
@@ -132,15 +154,12 @@ impl Editing {
         ) else {
             return;
         };
-        fields.insert(
-            key,
-            Synced {
-                text: reading.text,
-                cursor: reading.cursor,
-                selection: reading.selection,
-                queue: EditQueue::new(set.revision),
-            },
-        );
+        *synced = Synced {
+            text: reading.text,
+            cursor: reading.cursor,
+            selection: reading.selection,
+            queue: EditQueue::new(set.revision),
+        };
     }
 
     /// The window is gone: the editors of its fields are dropped in both threads.
