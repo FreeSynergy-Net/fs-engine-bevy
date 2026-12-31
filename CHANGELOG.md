@@ -2,7 +2,9 @@
 
 Version = tag.
 
-## Unreleased
+## 0.1.0
+
+First version, planned for the release probe; written with AI help (Claude Sonnet 5.5).
 
 - **Added (painter step 1: the grid, read only): the blocks `grid` and `table` are drawn.** A head row with the labels of the columns, one row per row node with its cells as texts (equal column widths), a selected row with its own fill, rows below the node not drawn (bounded: 64 columns, 512 rows read). Two new palette colours (`head`, `selected`). The text paints come from `grid.rs`, a pure planner tested as a plan (`tests/grid.rs`), so no GPU is needed. Written with AI help (Claude Sonnet 5.5).
 
