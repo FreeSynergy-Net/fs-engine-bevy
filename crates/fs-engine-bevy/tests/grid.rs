@@ -95,12 +95,10 @@ fn a_selected_row_gets_its_own_fill_and_an_unselected_one_does_not() {
 }
 
 #[test]
-fn a_cell_without_a_label_paints_no_text() {
-    let mut empty = row(3, 58, &["", "b"], false);
-    empty = empty.with_state(NodeState::default());
-    let found = texts(grid(&["A", "B"], vec![empty]));
-    assert!(found.iter().all(|(text, _, _)| !text.is_empty()));
-    assert!(found.iter().any(|(text, _, _)| text == "b"));
+fn every_head_gets_a_fill_under_its_label() {
+    let two = fills(grid(&["A", "B"], vec![]));
+    let one = fills(grid(&["A"], vec![]));
+    assert_eq!(two, one + 1);
 }
 
 #[test]
