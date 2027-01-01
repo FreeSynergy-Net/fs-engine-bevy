@@ -8,6 +8,15 @@
 
 use bevy::prelude::*;
 use bevy::text::{EditableText, TextEdit};
+use parley::StyleProperty;
+
+use crate::plan::SELECTION_RECTS_MAX;
+
+/// The text size the editors lay out with: the text size of the default palette (the drawn value text uses the same size; a host with
+/// another palette size is a card in CHECKLIST.md).
+pub(crate) const EDITOR_TEXT_SIZE: f32 = 14.0;
+/// The width of the caret rectangle in pixels.
+pub(crate) const CARET_WIDTH: f32 = 2.0;
 
 /// One edit of the person on a field. Every move can extend the selection.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -70,7 +79,42 @@ pub struct FieldReading {
 
 /// Spawns the editor of a field with its text, the cursor at the end.
 pub(crate) fn spawn_editor(world: &mut World, text: &str) -> Entity {
-    world.spawn(EditableText::new(text)).id()
+    let mut editable = EditableText::new(text);
+    editable
+        .editor
+        .edit_styles()
+        .insert(StyleProperty::FontSize(EDITOR_TEXT_SIZE));
+    world.spawn(editable).id()
+}
+
+/// A rectangle inside the laid out value text: the origin is the top-left corner of the text line, the unit is the pixel.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct TextRect {
+    pub(crate) x0: f32,
+    pub(crate) y0: f32,
+    pub(crate) x1: f32,
+    pub(crate) y1: f32,
+}
+
+/// The caret and the selection rectangles of an editor (already laid out by a frame): `None` when the entity is gone or has no caret.
+#[allow(clippy::cast_possible_truncation)] // pixel values are far below the range of f32
+pub(crate) fn geometry(world: &World, entity: Entity) -> Option<(TextRect, Vec<TextRect>)> {
+    let editable = world.get::<EditableText>(entity)?;
+    let rect = |b: parley::BoundingBox| TextRect {
+        x0: b.x0 as f32,
+        y0: b.y0 as f32,
+        x1: b.x1 as f32,
+        y1: b.y1 as f32,
+    };
+    let caret = rect(editable.editor.cursor_geometry(CARET_WIDTH)?);
+    let selection = editable
+        .editor
+        .selection_geometry()
+        .into_iter()
+        .take(SELECTION_RECTS_MAX)
+        .map(|(bounds, _)| rect(bounds))
+        .collect();
+    Some((caret, selection))
 }
 
 /// Replaces the text of an editor (the host set a text): the cursor goes to the end, or to `cursor` when it is given.

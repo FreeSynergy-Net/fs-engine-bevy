@@ -16,9 +16,9 @@ use crate::palette::Rgba;
 use crate::plan::{Area, Paint, WorldPlan};
 
 /// The z distance between two plan items.
-const Z_STEP: f32 = 0.01;
+pub(crate) const Z_STEP: f32 = 0.01;
 /// The space left and right of a text inside its area, in pixels.
-const TEXT_PADDING: f32 = 4.0;
+pub(crate) const TEXT_PADDING: f32 = 4.0;
 
 fn color(rgba: Rgba) -> Color {
     let [r, g, b, a] = rgba.0;

@@ -20,6 +20,7 @@ use crate::limits::EngineLimits;
 use crate::palette::Palette;
 use crate::picture::PictureSource;
 use crate::plan::{Area, FIELD_MARKS_MAX, FieldMark, WorldPlan};
+use crate::slots::text_of;
 use crate::trusted_plan::trusted_items;
 
 /// What the mapping needs besides the scene.
@@ -94,14 +95,23 @@ fn field_mark(node: &Node, mapping: &Mapping<'_>) -> Option<FieldMark> {
     {
         return None;
     }
+    let masked = node
+        .slots
+        .iter()
+        .any(|slot| matches!(slot.value, SlotValue::Masked));
+    let value = if masked {
+        "\u{2022}\u{2022}\u{2022}\u{2022}".to_owned()
+    } else {
+        text_of(node, "value").unwrap_or_default()
+    };
     Some(FieldMark {
         node: node.id,
         text_area: value_area(node, area_of(node.geometry))?,
         size: mapping.palette.text_size,
-        masked: node
-            .slots
-            .iter()
-            .any(|slot| matches!(slot.value, SlotValue::Masked)),
+        masked,
+        value,
+        caret: mapping.palette.caret,
+        selection: mapping.palette.selection,
     })
 }
 

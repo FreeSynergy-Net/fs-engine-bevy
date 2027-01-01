@@ -17,6 +17,8 @@ pedantic = { level = "warn", priority = -1 }
 fs-core-engine = { version = "0.3.0", registry = "freesynergy" }
 # PNG encoder for the golden pictures (foreign code, pure Rust).
 png = "0.18"
+# Foreign code (the text editor of Bevy is a parley editor; only its style and geometry calls are used): the version is the one of the lock.
+parley = { version = "=0.11.1", default-features = false }
 # Foreign code, wrapped and never forked: headless offscreen rendering only (no windowing, no audio, no default features).
 bevy = { version = "=0.20.1", default-features = false, features = [
     "std", "multi_threaded", "async_executor", "bevy_asset", "bevy_render", "bevy_core_pipeline", "bevy_camera", "bevy_color", "bevy_image",

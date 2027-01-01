@@ -26,6 +26,7 @@ mod grid;
 mod headless;
 mod limits;
 mod mapping;
+mod marks;
 mod palette;
 mod picture;
 mod plan;

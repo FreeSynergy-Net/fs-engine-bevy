@@ -18,7 +18,7 @@ type Reply = Sender<Result<RenderedPixels, RenderFailure>>;
 
 /// What the render thread is asked to do: draw a plan, edit a field, or drop the editors of a window.
 enum Job {
-    Render(WorldPlan, Reply),
+    Render(WorldPlan, u64, Reply),
     Edit(Box<EditJob>, Sender<Option<FieldReading>>),
     Forget(Vec<(u64, u64)>),
 }
@@ -55,8 +55,8 @@ impl Worker {
                     let _ = ready.send(Ok(headless.adapter_name()));
                     while let Ok(job) = mailbox.recv() {
                         match job {
-                            Job::Render(plan, reply) => {
-                                let _ = reply.send(headless.render(&plan));
+                            Job::Render(plan, target, reply) => {
+                                let _ = reply.send(headless.render(&plan, target));
                             }
                             Job::Edit(job, reply) => {
                                 let set = job.set.as_ref().map(|(text, at)| (text.as_str(), *at));
@@ -98,12 +98,12 @@ impl Worker {
     ///
     /// # Errors
     /// [`RenderFailure::Stopped`] when the thread is gone, or the failure of the render itself.
-    pub fn render(&self, plan: WorldPlan) -> Result<RenderedPixels, RenderFailure> {
+    pub fn render(&self, plan: WorldPlan, target: u64) -> Result<RenderedPixels, RenderFailure> {
         let (reply, answer) = channel();
         self.jobs
             .lock()
             .map_err(|_| RenderFailure::Stopped)?
-            .send(Job::Render(plan, reply))
+            .send(Job::Render(plan, target, reply))
             .map_err(|_| RenderFailure::Stopped)?;
         answer.recv().map_err(|_| RenderFailure::Stopped)?
     }

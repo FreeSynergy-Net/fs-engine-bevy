@@ -5,7 +5,7 @@
 //!
 //! Written with AI help (Claude Sonnet 5.5).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex};
 
@@ -22,8 +22,9 @@ use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured};
 use bevy::window::{ExitCondition, WindowPlugin};
 
 use crate::field_editor::{
-    FieldCommand, FieldReading, queue_edits, read, replace_text, spawn_editor,
+    FieldCommand, FieldReading, geometry, queue_edits, read, replace_text, spawn_editor,
 };
+use crate::marks::{PlacedMark, spawn_marks};
 use crate::plan::WorldPlan;
 use crate::settings::AdapterChoice;
 use crate::world::spawn_plan;
@@ -62,6 +63,8 @@ pub enum RenderFailure {
 pub struct Headless {
     apps: SubApps,
     fields: HashMap<(u64, u64), Entity>,
+    /// The keys of the editors that had a frame to lay out since they were made.
+    laid_out: HashSet<(u64, u64)>,
 }
 
 impl Headless {
@@ -103,6 +106,7 @@ impl Headless {
             .map(|apps| Self {
                 apps,
                 fields: HashMap::new(),
+                laid_out: HashSet::new(),
             })
             .map_err(|why| RenderFailure::NoAdapter(panic_text(why.as_ref())))?;
         // Bevy falls back to another adapter when the named one is missing; a named adapter is a request, so that is refused here.
@@ -170,11 +174,54 @@ impl Headless {
         }
     }
 
+    /// The rectangles of the caret and the selection of each mark of the plan: the editor of the field is made (and kept) when the field was
+    /// never edited; a secret gets a short lived editor of four dots (its caret is after the last dot, whatever the real cursor is).
+    fn place_marks(&mut self, plan: &WorldPlan, target: u64) -> Vec<PlacedMark> {
+        let mut placed = Vec::new();
+        for mark in &plan.fields {
+            let key = (target, mark.node.value());
+            let world = self.apps.main.world_mut();
+            let (entity, temporary) = if mark.masked {
+                (spawn_editor(world, &mark.value), true)
+            } else if let Some(entity) = self.fields.get(&key) {
+                (*entity, false)
+            } else {
+                let entity = spawn_editor(world, &mark.value);
+                self.fields.insert(key, entity);
+                (entity, false)
+            };
+            if temporary || !self.laid_out.contains(&key) {
+                for _ in 0..EDIT_FRAMES {
+                    self.pump();
+                }
+                if !temporary {
+                    self.laid_out.insert(key);
+                }
+            }
+            if let Some((caret, selection)) = geometry(self.apps.main.world(), entity) {
+                placed.push(PlacedMark {
+                    mark: mark.clone(),
+                    caret,
+                    selection,
+                });
+            }
+            if temporary {
+                self.apps.main.world_mut().despawn(entity);
+            }
+        }
+        placed
+    }
+
     /// Renders a plan to pixels.
     ///
     /// # Errors
     /// [`RenderFailure::NoFrame`] when the frame did not come back, [`RenderFailure::Empty`] when it had no pixels.
-    pub fn render(&mut self, plan: &WorldPlan) -> Result<RenderedPixels, RenderFailure> {
+    pub fn render(
+        &mut self,
+        plan: &WorldPlan,
+        target: u64,
+    ) -> Result<RenderedPixels, RenderFailure> {
+        let placed = self.place_marks(plan, target);
         let mut texture =
             Image::new_target_texture(plan.width, plan.height, TextureFormat::Rgba8UnormSrgb, None);
         texture.asset_usage = RenderAssetUsages::RENDER_WORLD;
@@ -184,11 +231,12 @@ impl Headless {
             .world_mut()
             .resource_mut::<Assets<Image>>()
             .add(texture);
-        let spawned = spawn_plan(
+        let mut spawned = spawn_plan(
             self.apps.main.world_mut(),
             plan,
             RenderTarget::from(handle.clone()),
         );
+        spawned.extend(spawn_marks(self.apps.main.world_mut(), plan, &placed));
         for _ in 0..WARMUP_FRAMES {
             self.pump();
         }

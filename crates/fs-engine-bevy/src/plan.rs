@@ -86,7 +86,7 @@ pub const SELECTION_RECTS_MAX: usize = 64;
 
 /// The caret and the selection of the focused input field, asked of the render world: only the editor of the field knows the glyph
 /// geometry, so the plan names the field and the render step places the rectangles (the value text is drawn by the plan as usual).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct FieldMark {
     /// The node of the field.
     pub node: NodeId,
@@ -96,6 +96,12 @@ pub struct FieldMark {
     pub size: f32,
     /// The field holds a secret: the caret sits after the last dot and no selection is drawn.
     pub masked: bool,
+    /// The displayed value the editor starts with when it does not exist yet (four dots for a secret).
+    pub value: String,
+    /// The color of the caret.
+    pub caret: Rgba,
+    /// The color of the selection highlight.
+    pub selection: Rgba,
 }
 
 /// The whole plan of one frame: the size and the items from first drawn to last drawn.

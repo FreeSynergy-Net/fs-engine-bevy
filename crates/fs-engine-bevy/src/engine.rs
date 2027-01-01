@@ -140,7 +140,7 @@ impl EngineDraw for BevyEngine {
         let plan = plan_scene(scene, &mapping)?;
         let pixels = self
             .worker
-            .render(plan)
+            .render(plan, target.0)
             .map_err(|failure| refusal_for(&failure))?;
         let bytes = encode_png(&pixels).ok_or_else(encode_failed)?;
         self.events.remember(target, scene.scene());
