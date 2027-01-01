@@ -180,6 +180,7 @@ impl Editing {
             }
             worker.forget_fields(keys);
         }
+        worker.forget_target(target.0);
     }
 }
 

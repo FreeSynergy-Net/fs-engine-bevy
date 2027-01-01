@@ -65,6 +65,8 @@ pub struct Headless {
     fields: HashMap<(u64, u64), Entity>,
     /// The keys of the editors that had a frame to lay out since they were made.
     laid_out: HashSet<(u64, u64)>,
+    /// The text size the editors lay out with: the palette text size.
+    text_size: f32,
 }
 
 impl Headless {
@@ -72,7 +74,7 @@ impl Headless {
     ///
     /// # Errors
     /// [`RenderFailure::NoAdapter`] when the renderer could not start.
-    pub fn start(choice: &AdapterChoice) -> Result<Self, RenderFailure> {
+    pub fn start(choice: &AdapterChoice, text_size: f32) -> Result<Self, RenderFailure> {
         let settings = WgpuSettings {
             force_fallback_adapter: matches!(choice, AdapterChoice::Software),
             adapter_name: match choice {
@@ -107,6 +109,7 @@ impl Headless {
                 apps,
                 fields: HashMap::new(),
                 laid_out: HashSet::new(),
+                text_size,
             })
             .map_err(|why| RenderFailure::NoAdapter(panic_text(why.as_ref())))?;
         // Bevy falls back to another adapter when the named one is missing; a named adapter is a request, so that is refused here.
@@ -150,11 +153,12 @@ impl Headless {
         set: Option<(&str, Option<usize>)>,
         commands: &[FieldCommand],
     ) -> Option<FieldReading> {
+        let text_size = self.text_size;
         let world = self.apps.main.world_mut();
         let entity = *self
             .fields
             .entry(key)
-            .or_insert_with(|| spawn_editor(world, initial));
+            .or_insert_with(|| spawn_editor(world, initial, text_size));
         if let Some((text, cursor)) = set {
             replace_text(world, entity, text, cursor);
         }
@@ -165,9 +169,22 @@ impl Headless {
         read(self.apps.main.world(), entity)
     }
 
+    /// Drops every editor of a draw target (the window is gone), also those made only to place a caret.
+    pub fn forget_target(&mut self, target: u64) {
+        let keys: Vec<(u64, u64)> = self
+            .fields
+            .keys()
+            .chain(self.laid_out.iter())
+            .filter(|(window, _)| *window == target)
+            .copied()
+            .collect();
+        self.forget_fields(&keys);
+    }
+
     /// Drops the editors of the fields in `keys` (the window is gone).
     pub fn forget_fields(&mut self, keys: &[(u64, u64)]) {
         for key in keys {
+            self.laid_out.remove(key);
             if let Some(entity) = self.fields.remove(key) {
                 self.apps.main.world_mut().despawn(entity);
             }
@@ -182,11 +199,11 @@ impl Headless {
             let key = (target, mark.node.value());
             let world = self.apps.main.world_mut();
             let (entity, temporary) = if mark.masked {
-                (spawn_editor(world, &mark.value), true)
+                (spawn_editor(world, &mark.value, mark.size), true)
             } else if let Some(entity) = self.fields.get(&key) {
                 (*entity, false)
             } else {
-                let entity = spawn_editor(world, &mark.value);
+                let entity = spawn_editor(world, &mark.value, mark.size);
                 self.fields.insert(key, entity);
                 (entity, false)
             };

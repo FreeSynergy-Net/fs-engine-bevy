@@ -21,6 +21,7 @@ enum Job {
     Render(WorldPlan, u64, Reply),
     Edit(Box<EditJob>, Sender<Option<FieldReading>>),
     Forget(Vec<(u64, u64)>),
+    ForgetTarget(u64),
 }
 
 /// One edit of a field: the key, the text the editor starts with, a text the host set (and its cursor), and the commands.
@@ -42,12 +43,12 @@ impl Worker {
     ///
     /// # Errors
     /// [`RenderFailure::NoAdapter`] when the renderer could not start.
-    pub fn start(choice: AdapterChoice) -> Result<Self, RenderFailure> {
+    pub fn start(choice: AdapterChoice, text_size: f32) -> Result<Self, RenderFailure> {
         let (jobs, mailbox) = channel::<Job>();
         let (ready, started) = channel();
         let spawned = thread::Builder::new()
             .name("fs-engine-bevy-render".to_owned())
-            .spawn(move || match Headless::start(&choice) {
+            .spawn(move || match Headless::start(&choice, text_size) {
                 Err(failure) => {
                     let _ = ready.send(Err(failure));
                 }
@@ -68,6 +69,7 @@ impl Worker {
                                 ));
                             }
                             Job::Forget(keys) => headless.forget_fields(&keys),
+                            Job::ForgetTarget(target) => headless.forget_target(target),
                         }
                     }
                 }
@@ -132,6 +134,13 @@ impl Worker {
             .send(Job::Edit(Box::new(job), reply))
             .map_err(|_| RenderFailure::Stopped)?;
         answer.recv().map_err(|_| RenderFailure::Stopped)
+    }
+
+    /// Drops every editor of a draw target on the thread (the window is gone); a stopped thread has none.
+    pub fn forget_target(&self, target: u64) {
+        if let Ok(jobs) = self.jobs.lock() {
+            let _ = jobs.send(Job::ForgetTarget(target));
+        }
     }
 
     /// Drops the editors with these keys (the window is gone); a stopped thread has none.

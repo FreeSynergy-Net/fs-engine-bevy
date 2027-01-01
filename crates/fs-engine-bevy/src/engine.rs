@@ -56,15 +56,16 @@ impl BevyEngine {
         settings: EngineSettings,
         pictures: Arc<dyn PictureSource>,
     ) -> Result<Self, EngineUnavailable> {
-        let worker =
-            Worker::start(settings.adapter.clone()).map_err(|failure| EngineUnavailable {
+        let worker = Worker::start(settings.adapter.clone(), settings.palette.text_size).map_err(
+            |failure| EngineUnavailable {
                 reason: match failure {
                     RenderFailure::NoAdapter(text) => text,
                     RenderFailure::NoFrame | RenderFailure::Empty | RenderFailure::Stopped => {
                         "the renderer gave no frame at start".to_owned()
                     }
                 },
-            })?;
+            },
+        )?;
         Ok(Self {
             settings,
             pictures,

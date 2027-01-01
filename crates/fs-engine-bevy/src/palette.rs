@@ -29,9 +29,11 @@ pub struct Palette {
     pub problem: Rgba,
     /// A value shown as a link (display form): the color of its text and of its underline.
     pub link: Rgba,
-    /// The caret of the focused form field (the look token `caret`).
+    /// The caret of the focused form field: an engine default until the palette comes from the theme default look (the look token `caret`;
+    /// CHECKLIST card 34).
     pub caret: Rgba,
-    /// The highlight of the selected text of the focused form field (the look token `selection`), drawn below the text.
+    /// The highlight of the selected text of the focused form field: an engine default until the palette comes from the theme default look
+    /// (the look token `selection`; CHECKLIST card 34), drawn below the text.
     pub selection: Rgba,
     /// The tile shown while a picture is unknown.
     pub placeholder: Rgba,

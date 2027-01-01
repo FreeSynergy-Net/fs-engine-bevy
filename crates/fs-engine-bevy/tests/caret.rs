@@ -11,7 +11,9 @@ mod common;
 use std::sync::Arc;
 
 use common::{draw, node, trusted, window};
-use fs_core_engine::{AiMark, DisplayText, Node, NodeState, SlotName, SlotValue, StateFlag};
+use fs_core_engine::{
+    AiMark, DisplayText, DrawTarget, EngineDraw, Node, NodeState, SlotName, SlotValue, StateFlag,
+};
 use fs_engine_bevy::{AdapterChoice, BevyEngine, EngineSettings, NoPictures, Palette, Rgba};
 
 const RED: [u8; 4] = [0xff, 0x00, 0x00, 0xff];
@@ -52,11 +54,9 @@ fn text(value: &str) -> SlotValue {
     SlotValue::Text(DisplayText::new(value).unwrap())
 }
 
-/// The columns (x) of the caret color on the value line of the frame.
-fn caret_columns(field: Node) -> Option<Vec<u32>> {
-    let engine = engine()?;
-    let frame = draw(&engine, &window(vec![field], trusted(AiMark::Absent))).unwrap();
-    let mut reader = png::Decoder::new(std::io::Cursor::new(frame.bytes))
+/// The columns (x) of the caret color on the value line of a frame.
+fn caret_columns_of(frame: &fs_core_engine::Frame) -> Vec<u32> {
+    let mut reader = png::Decoder::new(std::io::Cursor::new(frame.bytes.clone()))
         .read_info()
         .unwrap();
     let mut buffer = vec![0; reader.output_buffer_size().unwrap()];
@@ -71,7 +71,14 @@ fn caret_columns(field: Node) -> Option<Vec<u32>> {
         }
     }
     columns.sort_unstable();
-    Some(columns)
+    columns
+}
+
+/// The same for a scene with one field, on a fresh engine; `None` without an adapter.
+fn caret_columns(field: Node) -> Option<Vec<u32>> {
+    let engine = engine()?;
+    let frame = draw(&engine, &window(vec![field], trusted(AiMark::Absent))).unwrap();
+    Some(caret_columns_of(&frame))
 }
 
 #[test]
@@ -130,5 +137,22 @@ fn a_secret_has_its_caret_after_the_last_dot_whatever_its_length() {
     assert_eq!(
         secret, plain,
         "the secret and four dots show the caret at the same place"
+    );
+}
+
+#[test]
+fn a_forgotten_window_draws_its_caret_again_from_a_fresh_editor() {
+    let Some(engine) = engine() else {
+        return;
+    };
+    let scene = window(vec![field(true, text("Ada"))], trusted(AiMark::Absent));
+    let columns = |frame: fs_core_engine::Frame| caret_columns_of(&frame);
+    let first = columns(draw(&engine, &scene).unwrap());
+    engine.forget(DrawTarget(1));
+    let again = columns(draw(&engine, &scene).unwrap());
+    assert!(!first.is_empty());
+    assert_eq!(
+        first, again,
+        "a fresh editor places the caret at the same place"
     );
 }

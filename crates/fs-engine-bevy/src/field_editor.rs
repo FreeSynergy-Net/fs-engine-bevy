@@ -12,9 +12,6 @@ use parley::StyleProperty;
 
 use crate::plan::SELECTION_RECTS_MAX;
 
-/// The text size the editors lay out with: the text size of the default palette (the drawn value text uses the same size; a host with
-/// another palette size is a card in CHECKLIST.md).
-pub(crate) const EDITOR_TEXT_SIZE: f32 = 14.0;
 /// The width of the caret rectangle in pixels.
 pub(crate) const CARET_WIDTH: f32 = 2.0;
 
@@ -78,12 +75,13 @@ pub struct FieldReading {
 }
 
 /// Spawns the editor of a field with its text, the cursor at the end.
-pub(crate) fn spawn_editor(world: &mut World, text: &str) -> Entity {
+/// `size` is the text size of the drawn value (the palette text size): the editor lays out with it, so the caret sits where the drawn text ends.
+pub(crate) fn spawn_editor(world: &mut World, text: &str, size: f32) -> Entity {
     let mut editable = EditableText::new(text);
     editable
         .editor
         .edit_styles()
-        .insert(StyleProperty::FontSize(EDITOR_TEXT_SIZE));
+        .insert(StyleProperty::FontSize(size));
     world.spawn(editable).id()
 }
 
