@@ -46,5 +46,8 @@ pub use limits::{EngineLimits, TEXTURE_BYTES_CODE_CEILING};
 pub use mapping::{Mapping, area_of, plan_scene};
 pub use palette::{Palette, Rgba};
 pub use picture::{Bitmap, NoPictures, PictureSource};
-pub use plan::{Area, Origin, Paint, PlanItem, TrustedPart, WorldPlan};
+pub use plan::{
+    Area, FIELD_MARKS_MAX, FieldMark, Origin, Paint, PlanItem, SELECTION_RECTS_MAX, TrustedPart,
+    WorldPlan,
+};
 pub use settings::{AdapterChoice, EngineSettings};

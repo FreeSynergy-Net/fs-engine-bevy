@@ -9,16 +9,17 @@
 use std::collections::HashMap;
 
 use fs_core_engine::{
-    CheckedScene, DrawStep, Geometry, Node, NodeId, SceneCode, SceneRefusal, SlotValue, draw_order,
-    refuse,
+    CheckedScene, DrawStep, Geometry, Node, NodeId, SceneCode, SceneRefusal, SlotValue, StateFlag,
+    draw_order, refuse,
 };
 
-use crate::blocks::BlockTable;
+use crate::blocks::{BlockKind, BlockTable};
 use crate::client_plan::client_items;
+use crate::field::value_area;
 use crate::limits::EngineLimits;
 use crate::palette::Palette;
 use crate::picture::PictureSource;
-use crate::plan::{Area, WorldPlan};
+use crate::plan::{Area, FIELD_MARKS_MAX, FieldMark, WorldPlan};
 use crate::trusted_plan::trusted_items;
 
 /// What the mapping needs besides the scene.
@@ -63,7 +64,7 @@ pub fn plan_scene(
     }
     let mut nodes = HashMap::new();
     index(&scene.root, &mut nodes);
-    let (mut items, mut ids, mut clip) = (Vec::new(), Vec::new(), None);
+    let (mut items, mut ids, mut clip, mut marks) = (Vec::new(), Vec::new(), None, Vec::new());
     for step in draw_order(scene) {
         match step {
             DrawStep::ClipClientToOutside(zone) => clip = Some(area_of(zone)),
@@ -71,6 +72,7 @@ pub fn plan_scene(
                 if let Some(node) = nodes.get(&id) {
                     ids.push(id);
                     items.extend(client_items(node, mapping, clip)?);
+                    marks.extend(field_mark(node, mapping));
                 }
             }
             trusted => items.extend(trusted_items(trusted, scene, mapping.palette)),
@@ -81,7 +83,35 @@ pub fn plan_scene(
         height,
         nodes: ids,
         items,
+        fields: single_mark(marks),
     })
+}
+
+/// The mark of a node: a focused input form field that has room for its value line; a masked field keeps its kind (the painter shows dots).
+fn field_mark(node: &Node, mapping: &Mapping<'_>) -> Option<FieldMark> {
+    if !node.state.has(StateFlag::Focused)
+        || mapping.blocks.kind_of(&node.block).ok()? != BlockKind::Field
+    {
+        return None;
+    }
+    Some(FieldMark {
+        node: node.id,
+        text_area: value_area(node, area_of(node.geometry))?,
+        size: mapping.palette.text_size,
+        masked: node
+            .slots
+            .iter()
+            .any(|slot| matches!(slot.value, SlotValue::Masked)),
+    })
+}
+
+/// One mark or none: two focused fields in one plan are a plan error and draw no caret at all (a window has one keyboard focus).
+fn single_mark(marks: Vec<FieldMark>) -> Vec<FieldMark> {
+    if marks.len() == FIELD_MARKS_MAX {
+        marks
+    } else {
+        Vec::new()
+    }
 }
 
 fn index<'a>(node: &'a Node, nodes: &mut HashMap<NodeId, &'a Node>) {

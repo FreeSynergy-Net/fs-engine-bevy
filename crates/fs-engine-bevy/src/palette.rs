@@ -29,6 +29,10 @@ pub struct Palette {
     pub problem: Rgba,
     /// A value shown as a link (display form): the color of its text and of its underline.
     pub link: Rgba,
+    /// The caret of the focused form field (the look token `caret`).
+    pub caret: Rgba,
+    /// The highlight of the selected text of the focused form field (the look token `selection`), drawn below the text.
+    pub selection: Rgba,
     /// The tile shown while a picture is unknown.
     pub placeholder: Rgba,
     /// The trusted layer (frame, prompt).
@@ -53,6 +57,8 @@ impl Default for Palette {
             focus: Rgba([0xf2, 0xb7, 0x05, 0xff]),
             problem: Rgba([0xd9, 0x4c, 0x3d, 0xff]),
             link: Rgba([0x6c, 0xb4, 0xff, 0xff]),
+            caret: Rgba([0xff, 0xff, 0xff, 0xff]),
+            selection: Rgba([0x2f, 0x4f, 0x7f, 0xff]),
             placeholder: Rgba([0x80, 0x80, 0x80, 0xff]),
             trusted: Rgba([0x0b, 0x5c, 0xad, 0xff]),
             trusted_text: Rgba([0xff, 0xff, 0xff, 0xff]),

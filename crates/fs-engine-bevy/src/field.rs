@@ -25,17 +25,7 @@ const BOX_INSET: i32 = 2;
 pub(crate) fn field_paints(node: &Node, area: Area, palette: &Palette) -> Vec<(Area, Paint)> {
     let mut paints = vec![(area, Paint::Fill(palette.area))];
     let display = flag_of(node, "display");
-    let line = |index: u32| -> Option<Area> {
-        let offset = index.checked_mul(FIELD_LINE)?;
-        (offset + FIELD_LINE <= area.height).then(|| Area {
-            x: area.x,
-            y: area
-                .y
-                .saturating_add(i32::try_from(offset).unwrap_or(i32::MAX)),
-            width: area.width,
-            height: FIELD_LINE,
-        })
-    };
+    let line = |index: u32| line_of(area, index);
     let ink = |text: String, color| Paint::Text {
         text,
         color,
@@ -80,6 +70,28 @@ pub(crate) fn field_paints(node: &Node, area: Area, palette: &Palette) -> Vec<(A
         }
     }
     paints
+}
+
+/// The area of line `index` of a field node (a node that is too low has no such line).
+fn line_of(area: Area, index: u32) -> Option<Area> {
+    let offset = index.checked_mul(FIELD_LINE)?;
+    (offset + FIELD_LINE <= area.height).then(|| Area {
+        x: area.x,
+        y: area
+            .y
+            .saturating_add(i32::try_from(offset).unwrap_or(i32::MAX)),
+        width: area.width,
+        height: FIELD_LINE,
+    })
+}
+
+/// The area of the value text of an input form field (not the display form): the inside of the input box on the second line; `None` for the
+/// display form and for a node that is too low. The caret and the selection of the focused field are placed in it.
+pub(crate) fn value_area(node: &Node, area: Area) -> Option<Area> {
+    if flag_of(node, "display") {
+        return None;
+    }
+    line_of(area, 1).map(inset)
 }
 
 /// The input box inside a line.

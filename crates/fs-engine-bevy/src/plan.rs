@@ -79,6 +79,25 @@ pub struct PlanItem {
     pub paint: Paint,
 }
 
+/// The most field marks (caret and selection of a focused field) in one plan: one window has one keyboard focus.
+pub const FIELD_MARKS_MAX: usize = 1;
+/// The most selection rectangles drawn for one mark: a selection over more lines is cut.
+pub const SELECTION_RECTS_MAX: usize = 64;
+
+/// The caret and the selection of the focused input field, asked of the render world: only the editor of the field knows the glyph
+/// geometry, so the plan names the field and the render step places the rectangles (the value text is drawn by the plan as usual).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FieldMark {
+    /// The node of the field.
+    pub node: NodeId,
+    /// The area of the value text inside the input box; the rectangles are clamped to it.
+    pub text_area: Area,
+    /// The text size in pixels, the same as the drawn value text.
+    pub size: f32,
+    /// The field holds a secret: the caret sits after the last dot and no selection is drawn.
+    pub masked: bool,
+}
+
 /// The whole plan of one frame: the size and the items from first drawn to last drawn.
 #[derive(Clone, Debug, PartialEq)]
 pub struct WorldPlan {
@@ -90,6 +109,8 @@ pub struct WorldPlan {
     pub nodes: Vec<NodeId>,
     /// The items in drawing order; every trusted item comes after every client item.
     pub items: Vec<PlanItem>,
+    /// The caret and selection wanted over the focused input field: none, or one (two focused fields are a plan error and give none).
+    pub fields: Vec<FieldMark>,
 }
 
 impl WorldPlan {
