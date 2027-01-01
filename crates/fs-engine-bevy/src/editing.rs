@@ -26,10 +26,13 @@ struct Synced {
     queue: EditQueue,
 }
 
+/// The slot of one field: its own lock around the synced state.
+type FieldSlot = Arc<Mutex<Synced>>;
+
 /// The editing state of all fields of an engine.
 #[derive(Default)]
 pub(crate) struct Editing {
-    fields: Mutex<HashMap<(u64, u64), Arc<Mutex<Synced>>>>,
+    fields: Mutex<HashMap<(u64, u64), FieldSlot>>,
 }
 
 fn key_of(target: DrawTarget, node: NodeId) -> (u64, u64) {
@@ -74,7 +77,7 @@ fn range_of(selection: Option<(usize, usize)>) -> Option<ByteRange> {
 impl Editing {
     /// The state of one field (made with `make` when it is new): the map is locked only for this lookup, so one field never waits for
     /// the round trip of another.
-    fn slot(&self, key: (u64, u64), make: impl FnOnce() -> Synced) -> Option<Arc<Mutex<Synced>>> {
+    fn slot(&self, key: (u64, u64), make: impl FnOnce() -> Synced) -> Option<FieldSlot> {
         let mut fields = self.fields.lock().ok()?;
         Some(Arc::clone(
             fields
