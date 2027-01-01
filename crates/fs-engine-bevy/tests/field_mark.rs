@@ -79,3 +79,17 @@ fn two_focused_fields_give_no_mark_at_all() {
     assert!(found.is_empty());
     assert_eq!(FIELD_MARKS_MAX, 1);
 }
+
+#[test]
+fn the_default_caret_has_a_strong_contrast_against_the_input_box() {
+    let palette = fs_engine_bevy::Palette::default();
+    let luminance = |color: fs_engine_bevy::Rgba| {
+        let [r, g, b, _] = color.0;
+        (u32::from(r) * 299 + u32::from(g) * 587 + u32::from(b) * 114) / 1000
+    };
+    let (caret, fill) = (luminance(palette.caret), luminance(palette.input));
+    assert!(
+        caret.abs_diff(fill) >= 128,
+        "caret {caret}, input box {fill}"
+    );
+}
