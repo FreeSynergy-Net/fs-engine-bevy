@@ -109,6 +109,8 @@ impl Editing {
         let Ok(Some(reading)) = worker.edit_field(key, &info.initial, None, vec![command]) else {
             return Vec::new();
         };
+        // An edit past `max-bytes` is refused: the editor gets the last text back with the cursor, and a selection that was there is dropped
+        // (the host is told nothing, as for every refused change).
         if reading.text.len() > info.max_bytes {
             let _ = worker.edit_field(
                 key,
