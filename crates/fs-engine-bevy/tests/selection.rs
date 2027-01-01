@@ -96,7 +96,7 @@ fn nothing_is_highlighted_before_a_selection() {
         return;
     };
     let (lime, _) = columns(&draw_field(&engine, text("Ada Lovelace")));
-    assert!(lime.is_empty(), "{lime:?}");
+    assert_eq!(lime, Vec::<u32>::new());
 }
 
 #[test]
@@ -125,5 +125,5 @@ fn a_secret_never_shows_a_highlight() {
     draw_field(&engine, SlotValue::Masked);
     select_all(&engine);
     let (lime, _) = columns(&draw_field(&engine, SlotValue::Masked));
-    assert!(lime.is_empty(), "{lime:?}");
+    assert_eq!(lime, Vec::<u32>::new());
 }

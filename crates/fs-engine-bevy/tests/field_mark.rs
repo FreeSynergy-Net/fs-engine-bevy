@@ -53,14 +53,17 @@ fn a_focused_input_field_asks_for_one_mark_inside_its_box() {
 
 #[test]
 fn an_unfocused_field_and_a_display_field_ask_for_none() {
-    assert!(marks(vec![field(2, 30, false, vec![("value", text("Ada"))])]).is_empty());
+    assert_eq!(
+        marks(vec![field(2, 30, false, vec![("value", text("Ada"))])]),
+        Vec::new()
+    );
     let display = field(
         2,
         30,
         true,
         vec![("value", text("Ada")), ("display", SlotValue::Flag(true))],
     );
-    assert!(marks(vec![display]).is_empty());
+    assert_eq!(marks(vec![display]), Vec::new());
 }
 
 #[test]
@@ -76,7 +79,7 @@ fn two_focused_fields_give_no_mark_at_all() {
         field(2, 30, true, vec![("value", text("Ada"))]),
         field(3, 130, true, vec![("value", text("Bob"))]),
     ]);
-    assert!(found.is_empty());
+    assert_eq!(found, Vec::new());
     assert_eq!(FIELD_MARKS_MAX, 1);
 }
 

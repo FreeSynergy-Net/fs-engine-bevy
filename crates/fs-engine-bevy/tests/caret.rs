@@ -113,7 +113,7 @@ fn the_caret_of_an_empty_value_is_at_the_start() {
     let Some(columns) = caret_columns(field(true, text(""))) else {
         return;
     };
-    assert!(!columns.is_empty());
+    assert_ne!(columns, Vec::<u32>::new());
     assert!(columns[0] <= 8, "{columns:?}");
 }
 
@@ -122,7 +122,7 @@ fn an_unfocused_field_has_no_caret() {
     let Some(columns) = caret_columns(field(false, text("Ada"))) else {
         return;
     };
-    assert!(columns.is_empty(), "{columns:?}");
+    assert_eq!(columns, Vec::<u32>::new());
 }
 
 #[test]
@@ -133,7 +133,7 @@ fn a_secret_has_its_caret_after_the_last_dot_whatever_its_length() {
     ) else {
         return;
     };
-    assert!(!secret.is_empty());
+    assert_ne!(secret, Vec::<u32>::new());
     assert_eq!(
         secret, plain,
         "the secret and four dots show the caret at the same place"
@@ -150,7 +150,7 @@ fn a_forgotten_window_draws_its_caret_again_from_a_fresh_editor() {
     let first = columns(draw(&engine, &scene).unwrap());
     engine.forget(DrawTarget(1));
     let again = columns(draw(&engine, &scene).unwrap());
-    assert!(!first.is_empty());
+    assert_ne!(first, Vec::<u32>::new());
     assert_eq!(
         first, again,
         "a fresh editor places the caret at the same place"
